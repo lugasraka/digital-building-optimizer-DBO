@@ -1,17 +1,21 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { Suspense, useEffect, useRef } from "react";
 
+import { ShareLinkHandler } from "@/components/wizard/ShareLinkHandler";
 import { StepIndicator } from "@/components/wizard/StepIndicator";
 import { WizardNav } from "@/components/wizard/WizardNav";
-import { STEPS, useWizard, type StepId } from "@/store/wizard";
+import { STEP_TITLES, STEPS, useWizard, type StepId } from "@/store/wizard";
 
 export default function WizardLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const pathname = usePathname();
   const setActiveStep = useWizard((s) => s.setActiveStep);
+  const activeStep = useWizard((s) => s.activeStep);
+  const mainRef = useRef<HTMLElement>(null);
 
   // The URL is the source of truth for the active step.
   useEffect(() => {
@@ -21,33 +25,62 @@ export default function WizardLayout({
     }
   }, [pathname, setActiveStep]);
 
+  useEffect(() => {
+    mainRef.current?.focus();
+  }, [pathname]);
+
   return (
     <div className="flex min-h-screen flex-col">
+      <Suspense fallback={null}>
+        <ShareLinkHandler />
+      </Suspense>
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-brand-700 focus:shadow"
+      >
+        Skip to main content
+      </a>
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto w-full max-w-5xl px-4 pt-5 pb-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Link href="/wizard/facility" className="flex items-center gap-3">
               <LogoMark />
-              <div>
-                <h1 className="text-base font-semibold tracking-tight text-slate-900">
+              <span>
+                <span className="block text-base font-semibold tracking-tight text-slate-900">
                   Digital Building Optimizer
-                </h1>
-                <p className="text-xs text-slate-500">
+                </span>
+                <span className="block text-xs text-slate-600">
                   Energy, emissions &amp; resilience planning · prototype
-                </p>
-              </div>
-            </div>
-            <a
-              href="/methods"
-              className="text-sm font-medium text-brand-700 hover:text-brand-800 hover:underline underline-offset-4"
-            >
-              Data &amp; Methods
-            </a>
+                </span>
+              </span>
+            </Link>
+            <nav aria-label="Project links" className="flex items-center gap-4">
+              <Link
+                href="/projects"
+                className="text-sm font-medium text-slate-600 hover:text-brand-700 hover:underline underline-offset-4"
+              >
+                Projects
+              </Link>
+              <Link
+                href="/methods"
+                className="text-sm font-medium text-brand-700 hover:text-brand-800 hover:underline underline-offset-4"
+              >
+                Data &amp; Methods
+              </Link>
+            </nav>
           </div>
           <StepIndicator />
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+      <main
+        id="main"
+        ref={mainRef}
+        tabIndex={-1}
+        className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 outline-none"
+      >
+        <p className="sr-only" aria-live="polite">
+          {STEP_TITLES[activeStep]}
+        </p>
         {children}
       </main>
       <WizardNav />

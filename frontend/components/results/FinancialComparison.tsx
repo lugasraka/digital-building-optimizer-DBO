@@ -1,5 +1,6 @@
 "use client";
 
+import { TableWrapper } from "@/components/ui";
 import { formatPercent, formatUsd, formatYears } from "@/lib/format";
 import type { FinancialSummary } from "@/lib/types";
 
@@ -44,23 +45,25 @@ export function FinancialComparison({
   ];
 
   return (
-    <table className="w-full text-sm">
-      <thead>
-        <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
-          <th className="pb-2 pr-4 font-medium">Metric</th>
-          <th className="pb-2 pr-4 font-medium">Direct CapEx</th>
-          <th className="pb-2 font-medium">EaaS</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map(([label, capex, eaas]) => (
-          <tr key={label} className="border-b border-slate-100 last:border-0">
-            <td className="py-2 pr-4 text-slate-600">{label}</td>
-            <td className="py-2 pr-4 font-medium text-slate-900">{capex}</td>
-            <td className="py-2 font-medium text-slate-900">{eaas}</td>
+    <TableWrapper>
+      <table className="w-full min-w-[520px] text-sm">
+        <thead>
+          <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+            <th className="pb-2 pr-4 font-medium">Metric</th>
+            <th className="pb-2 pr-4 font-medium">Direct CapEx</th>
+            <th className="pb-2 font-medium">EaaS</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map(([label, capex, eaas]) => (
+            <tr key={label} className="border-b border-slate-100 last:border-0">
+              <td className="py-2 pr-4 text-slate-600">{label}</td>
+              <td className="num py-2 pr-4 font-medium text-slate-900">{capex}</td>
+              <td className="num py-2 font-medium text-slate-900">{eaas}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </TableWrapper>
   );
 }

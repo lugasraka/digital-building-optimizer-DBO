@@ -143,18 +143,22 @@ Wizard flow:
 1. **Facility** — ZIP lookup, building-type cards, floor area input.
 2. **Baseline** — emissions donut, cost breakdown, monthly load chart.
 3. **Scenario** — asset toggles, objective selector, decarbonization-target slider.
-4. **Results dashboard** — dispatch heatmap, CapEx-vs-EaaS cumulative cashflow comparison, emissions trajectory vs baseline, resilience radar.
-5. **Summary** — executive summary page, CSV export (PDF deferred).
+4. **Results dashboard** — at-a-glance KPIs, dispatch heatmap, CapEx-vs-EaaS cumulative cashflow comparison, emissions trajectory vs baseline, resilience radar.
+5. **Summary** — executive summary, scenario recap, PDF/CSV export.
+6. **Action plan** — decision capture, 90-day checklist, decision gates, contractor/lender questions, project save/import, and handoff exports.
 
-State management: zustand, client-side only. Charts: ECharts (heatmap support for dispatch visualization).
+State management: zustand, client-side only. Input changes invalidate downstream results and bump request epochs so late responses cannot overwrite newer state. Saved projects are local-only (versioned `SavedProject` schema); share links carry inputs plus engine version and re-run the analysis. Charts: ECharts (heatmap support for dispatch visualization).
 
 ---
 
 ## 6. Error Handling
 
 - Typed engine exceptions (`UnsupportedZip`, `UnsupportedBuildingType`, `InfeasibleTarget`) mapped by the API layer to RFC 7807 `application/problem+json` responses.
+- Pydantic request-validation errors are normalized to the same problem+json shape with field-level `errors`.
+- A missed CO₂ target is returned as a normal result (`target_met=false`, `co2_reduction_pct`), not a 422 dead end; the action plan can then show the gap and next decision.
 - Frontend validates inputs against `/reference` data before submission.
 - LP slack-variable design ensures solver-level robustness (see 3.2).
+- Resilience responses carry `hazard_source` so a state-level fallback is visible in results, exports, and the action plan.
 
 ---
 
@@ -163,10 +167,22 @@ State management: zustand, client-side only. Charts: ECharts (heatmap support fo
 - **Unit tests (engine):** profile synthesis conserves annual totals; property-based LP tests — SOC bounds and energy balance hold under randomized scenarios; finance math verified against hand-computed fixtures.
 - **Golden-file regression:** canonical ZIP/building-type combinations pin baseline outputs.
 - **Contract tests:** FastAPI TestClient coverage of every endpoint.
-- **Frontend:** manual demo script; optional Playwright happy-path test later.
+- **Frontend:** Vitest unit tests for store invalidation, action-plan rules, project schema/share links, CSV/PDF narratives, and fixture conservation; Playwright happy paths for the wizard, action plan, saved projects, share links, PDF export, and a mobile viewport.
 
 ---
 
 ## 8. Future Extensions (Phase 4, out of scope)
 
 CRREM stranding-risk curves, embodied carbon (Scope 3) ledger, marginal abatement cost curve waterfall, dynamic TOU tariffs. The engine package layout accommodates these as new submodules without structural change.
+
+---
+
+## 9. Implementation Notes (2026-12-03)
+
+The decision-support pass corrected three modeling issues before adding the action plan:
+
+- Profile synthesis now falls back to the normalized occupancy shape when a climate has no degree-hours, so hourly/monthly totals conserve annual energy in every climate.
+- Heat-pump electricity is modeled as an additional load, and gas is priced inside the dispatch LP through a `gas_after` variable. Zero-asset dispatch now reconciles to baseline spend and emissions.
+- Resilience overall scores use the sensitivity-weighted mean, and responses expose the hazard data source.
+
+The pass also added: request-epoch invalidation and per-request loading/errors, a results KPI strip, accessibility/responsive fixes, local project storage with a re-run share link, the six-step action plan, and metadata-rich CSV/PDF/JSON handoff exports. The model remains a screening tool, not investment-grade.

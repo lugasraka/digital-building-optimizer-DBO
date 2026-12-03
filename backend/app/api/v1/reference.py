@@ -3,9 +3,14 @@ from fastapi import APIRouter
 from engine.baseline import GAS_KGCO2E_PER_MMBTU, PROVENANCE
 from engine.data import get_repo
 from engine.finance import (
-    ANALYSIS_YEARS, BESS_USD_PER_KWH, DISCOUNT_RATE, EAAS_FEE_SHARE,
-    HP_USD_PER_TON, ITC_RATE, PV_USD_PER_KW, UTILITY_ESCALATION,
+    ANALYSIS_YEARS, AUGMENT_FRAC, AUGMENT_YEAR, BESS_USD_PER_KWH,
+    DISCOUNT_RATE, EAAS_FEE_SHARE, HP_USD_PER_TON, ITC_RATE,
+    MACRS5, PV_DEGRADATION, PV_USD_PER_KW, TAX_RATE, UTILITY_ESCALATION,
 )
+from engine.optimizer import (
+    BESS_POWER_RATIO, LPParams, PV_PACKING_KW_PER_SQFT,
+)
+from engine.version import ENGINE_VERSION
 
 router = APIRouter()
 
@@ -48,5 +53,16 @@ def assumptions() -> dict:
         "eaas_fee_share": EAAS_FEE_SHARE,
         "analysis_years": ANALYSIS_YEARS,
         "gas_kgco2e_per_mmbtu": GAS_KGCO2E_PER_MMBTU,
+        "engine_version": ENGINE_VERSION,
+        "tax_rate": TAX_RATE,
+        "macrs_schedule": MACRS5,
+        "pv_degradation": PV_DEGRADATION,
+        "augmentation_year": AUGMENT_YEAR,
+        "augmentation_fraction": AUGMENT_FRAC,
+        "pv_packing_kw_per_sqft": PV_PACKING_KW_PER_SQFT,
+        "bess_power_ratio": BESS_POWER_RATIO,
+        "battery_efficiency": LPParams().charge_eff,
+        "export_credit_fraction": LPParams().export_credit_frac,
+        "unmet_penalty_usd_per_kwh": LPParams().unmet_penalty_usd_per_kwh,
         "provenance": PROVENANCE,
     }

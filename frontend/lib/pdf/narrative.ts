@@ -4,6 +4,7 @@ import type {
   OptimizeResponse,
   ResilienceResponse,
 } from "@/lib/types";
+import type { ActionPlan } from "@/lib/actionPlan";
 
 export interface AssetRationale {
   asset: string;
@@ -118,8 +119,8 @@ export function targetVerdict(optimize: OptimizeResponse): string | null {
     return null;
   }
   return optimize.target_met
-    ? "The selected CO₂ reduction target is met by the recommended package."
-    : "The selected CO₂ reduction target could not be met with the enabled asset set; results show the maximum achievable reduction.";
+    ? `The selected CO₂ reduction target is met by the recommended package (${optimize.co2_reduction_pct.toFixed(1)}% reduction).`
+    : `The selected CO₂ reduction target could not be met with the enabled asset set; results show the maximum achievable reduction (${optimize.co2_reduction_pct.toFixed(1)}%).`;
 }
 
 /** Resilience summary reusing the API-returned mitigation actions. */
@@ -133,7 +134,12 @@ export function resilienceNarrative(r: ResilienceResponse): string[] {
       `Top hazard: ${top.hazard.replace(/_/g, " ")}. Recommended mitigations from the risk model: ${top.mitigations.join("; ")}.`,
     );
   }
+  lines.push(`Hazard data source: ${r.hazard_source}.`);
   return lines;
+}
+
+export function actionPlanNarrative(plan: ActionPlan): string[] {
+  return [plan.headline, ...plan.decisionGates];
 }
 
 /** Baseline snapshot line used in the report intro. */

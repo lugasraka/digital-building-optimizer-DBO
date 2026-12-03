@@ -1,0 +1,55 @@
+{
+ "county_fips": "36061",
+ "county_name": "New York County",
+ "state": "NY",
+ "overall_before": 39.1,
+ "overall_after": 24.1,
+ "hazards": [
+  {
+   "hazard": "extreme_heat",
+   "before": 42.0,
+   "after": 24.6,
+   "mitigations": [
+    "High-efficiency heat pump cooling",
+    "Envelope hardening and shading"
+   ]
+  },
+  {
+   "hazard": "cold",
+   "before": 58.5,
+   "after": 40.9,
+   "mitigations": [
+    "Cold-climate heat pump"
+   ]
+  },
+  {
+   "hazard": "flood",
+   "before": 43.2,
+   "after": 25.9,
+   "mitigations": [
+    "Battery backup power"
+   ]
+  },
+  {
+   "hazard": "hurricane",
+   "before": 31.5,
+   "after": 17.0,
+   "mitigations": [
+    "Battery backup power",
+    "Envelope hardening and shading"
+   ]
+  },
+  {
+   "hazard": "wildfire",
+   "before": 17.6,
+   "after": 10.6,
+   "mitigations": [
+    "Battery backup power"
+   ]
+  }
+ ],
+ "hazard_source": "embedded state-level fallback",
+ "meta": {
+  "source": "captured from backend 8b582af-dirty (POST /api/v1/resilience, office 10001)"
+ }
+}

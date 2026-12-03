@@ -14,7 +14,8 @@ export function validateFacility(f: FacilityInput): Record<string, string> {
     area <= 500 ||
     area > 5_000_000
   ) {
-    errors.floor_area_sqft = "Floor area must be between 500 and 5,000,000 sqft";
+    errors.floor_area_sqft =
+      "Floor area must be greater than 500 and up to 5,000,000 sqft";
   }
   return errors;
 }

@@ -33,6 +33,7 @@ class ResilienceResult:
     hazards: list[dict]
     overall_before: float
     overall_after: float
+    hazard_source: str
 
 
 def _matched(h: str, portfolio: AssetToggles) -> list[dict]:
@@ -68,12 +69,13 @@ def assess(zip_code: str, building_type: str, portfolio: AssetToggles,
         rows.append({"hazard": h, "before": round(before, 1),
                      "after": round(after, 1), "mitigations": labels})
         wsum += weights[h]
-        bsum += before
-        asum += after
+        bsum += weights[h] * before
+        asum += weights[h] * after
 
     return ResilienceResult(
         county_fips=loc.county_fips, county_name=loc.county_name,
         state=loc.state, hazards=rows,
         overall_before=round(bsum / wsum, 1),
         overall_after=round(asum / wsum, 1),
+        hazard_source=repo.hazard_source,
     )

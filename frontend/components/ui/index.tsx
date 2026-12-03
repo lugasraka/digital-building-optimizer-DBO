@@ -80,3 +80,94 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     );
   },
 );
+
+export function ErrorPanel({
+  title,
+  detail,
+  onRetry,
+}: {
+  title: string;
+  detail: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+    >
+      <p className="font-semibold">{title}</p>
+      <p className="mt-0.5">{detail}</p>
+      {onRetry && (
+        <Button
+          variant="secondary"
+          onClick={onRetry}
+          className="mt-3 border-red-300 px-3 py-1.5 text-xs text-red-800 hover:bg-red-100"
+        >
+          Retry
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function EmptyState({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center">
+      <p className="text-sm font-semibold text-slate-800">{title}</p>
+      <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">{description}</p>
+      {action && <div className="mt-4 flex justify-center">{action}</div>}
+    </div>
+  );
+}
+
+export function LoadingState({ label }: { label: string }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="rounded-lg border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-600"
+    >
+      <span className="mr-2 inline-block h-2 w-2 animate-pulse rounded-full bg-brand-600" />
+      {label}
+    </div>
+  );
+}
+
+export function KpiStrip({
+  items,
+}: {
+  items: Array<{ label: string; value: string; hint?: string }>;
+}) {
+  return (
+    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      {items.map((item) => (
+        <div
+          key={item.label}
+          className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm"
+        >
+          <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+            {item.label}
+          </dt>
+          <dd className="num mt-1 text-lg font-semibold text-slate-900">
+            {item.value}
+          </dd>
+          {item.hint && (
+            <p className="mt-0.5 text-xs text-slate-500">{item.hint}</p>
+          )}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function TableWrapper({ children }: { children: ReactNode }) {
+  return <div className="overflow-x-auto">{children}</div>;
+}

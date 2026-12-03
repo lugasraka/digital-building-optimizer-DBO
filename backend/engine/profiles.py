@@ -20,19 +20,26 @@ def _occupancy(weekend_scale: float) -> np.ndarray:
     return occ / occ.sum()
 
 
-def _degree_term(temps: np.ndarray, balance: float, invert: bool) -> np.ndarray:
+def _normalized_shape(weights: np.ndarray, fallback: np.ndarray) -> np.ndarray:
+    total = weights.sum()
+    return weights / total if total > 0 else fallback
+
+
+def _degree_term(temps: np.ndarray, balance: float, invert: bool,
+                 fallback: np.ndarray) -> np.ndarray:
     deg = (temps - balance) if not invert else (balance - temps)
     deg = np.clip(deg, 0.0, None)
-    total = deg.sum()
-    return deg / total if total > 0 else np.zeros_like(deg)
+    return _normalized_shape(deg, fallback)
 
 
 def synthesize_electric(b: Benchmark, annual_kwh: float, temps_c: np.ndarray) -> np.ndarray:
     fracs = b.end_use_fractions
     occ = _occupancy(b.weekend_scale)
     out = annual_kwh * fracs["flat"] * occ
-    out += annual_kwh * fracs["cooling"] * _degree_term(temps_c, b.balance_temps_c["cool"], False)
-    out += annual_kwh * fracs["heating"] * _degree_term(temps_c, b.balance_temps_c["heat"], True)
+    out += annual_kwh * fracs["cooling"] * _degree_term(
+        temps_c, b.balance_temps_c["cool"], False, occ)
+    out += annual_kwh * fracs["heating"] * _degree_term(
+        temps_c, b.balance_temps_c["heat"], True, occ)
     return out
 
 
@@ -40,5 +47,6 @@ def synthesize_gas(b: Benchmark, annual_mmbtu: float, temps_c: np.ndarray) -> np
     occ = _occupancy(b.weekend_scale)
     out = annual_mmbtu * b.gas_flat_fraction * occ
     heat_share = 1.0 - b.gas_flat_fraction
-    out += annual_mmbtu * heat_share * _degree_term(temps_c, b.balance_temps_c["heat"], True)
+    out += annual_mmbtu * heat_share * _degree_term(
+        temps_c, b.balance_temps_c["heat"], True, occ)
     return out

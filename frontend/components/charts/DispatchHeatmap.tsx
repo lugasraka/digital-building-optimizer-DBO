@@ -20,10 +20,10 @@ export function DispatchHeatmap({ optimize }: { optimize: OptimizeResponse }) {
       type="button"
       onClick={() => setView(v)}
       aria-pressed={view === v}
-      className={`rounded-full px-3 py-1 text-xs font-medium ${
+      className={`min-h-9 rounded-full px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 ${
         view === v
           ? "bg-brand-700 text-white"
-          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
       }`}
     >
       {label}
@@ -36,15 +36,23 @@ export function DispatchHeatmap({ optimize }: { optimize: OptimizeResponse }) {
         {btn("import", "Grid import")}
         {btn("soc", "Battery state of charge")}
       </div>
-      <EChart
-        option={option}
-        height={360}
-        ariaLabel={
-          view === "import"
-            ? "Hourly grid import heatmap by month and hour"
-            : "Hourly battery state of charge heatmap by month and hour"
-        }
-      />
+      <div className="overflow-x-auto">
+        <div className="min-w-[560px] sm:min-w-0">
+          <EChart
+            option={option}
+            height={360}
+            ariaLabel={
+              view === "import"
+                ? "Hourly grid import heatmap by month and hour"
+                : "Hourly battery state of charge heatmap by month and hour"
+            }
+          />
+        </div>
+      </div>
+      <p className="mt-2 text-xs text-slate-500 sm:hidden">
+        Scroll horizontally to inspect all 24 hours. Values are aggregated into
+        12 month × 24 hour bins.
+      </p>
     </div>
   );
 }

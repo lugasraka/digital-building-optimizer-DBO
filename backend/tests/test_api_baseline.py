@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
@@ -16,6 +17,10 @@ def test_baseline_contract():
     assert len(data["monthly"]) == 12
     assert len(data["hourly_electric_kw"]) == 8760
     assert data["climate_zone_group"] == "mixed_dry_marine"
+    assert sum(m["electricity_kwh"] for m in data["monthly"]) == pytest.approx(
+        data["annual_electricity_kwh"], rel=1e-9)
+    assert sum(m["gas_mmbtu"] for m in data["monthly"]) == pytest.approx(
+        data["annual_gas_mmbtu"], rel=1e-9)
 
 
 def test_baseline_unknown_zip_problem_json():

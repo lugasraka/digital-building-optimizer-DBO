@@ -115,6 +115,10 @@ class DataRepo:
     def _hazards(self) -> pd.DataFrame:
         return pd.read_parquet(self._dir / "hazard_index.parquet").set_index("county_fips")
 
+    @cached_property
+    def hazard_source(self) -> str:
+        return str(self._load("hazard_source.json").get("source", "unknown"))
+
     def hazard(self, county_fips: str) -> dict[str, float]:
         try:
             row = self._hazards.loc[county_fips]

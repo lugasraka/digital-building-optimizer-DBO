@@ -62,6 +62,7 @@ export function minOptimize(): OptimizeResponse {
     baseline_scope1_tco2e: 64.16,
     baseline_scope2_tco2e: 132.3,
     baseline_total_tco2e: 196.46,
+    co2_reduction_pct: 28.3,
     sizing: {
       pv_kw: 500,
       bess_kwh: 135.13,
@@ -97,6 +98,7 @@ export function minResilience(): ResilienceResponse {
     state: "CA",
     overall_before: 58,
     overall_after: 41,
+    hazard_source: "test fixture",
     hazards: [
       { hazard: "extreme_heat", before: 60, after: 40, mitigations: ["x"] },
       { hazard: "cold", before: 30, after: 25, mitigations: ["y"] },

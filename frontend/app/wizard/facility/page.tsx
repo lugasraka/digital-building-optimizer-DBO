@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { BuildingTypeCards } from "@/components/inputs/BuildingTypeCards";
 import { FloorAreaInput } from "@/components/inputs/FloorAreaInput";
 import { VintageSelect } from "@/components/inputs/VintageSelect";
 import { ZipLookup } from "@/components/inputs/ZipLookup";
 import { getApiClient } from "@/lib/api";
+import { ErrorPanel } from "@/components/ui";
 import type {
   BuildingType,
   FacilityInput,
@@ -20,10 +21,11 @@ import { useWizard } from "@/store/wizard";
 export default function FacilityPage() {
   const setFacility = useWizard((s) => s.setFacility);
   const storedFacility = useWizard((s) => s.facility);
-  const error = useWizard((s) => s.error);
 
   const [buildingTypes, setBuildingTypes] = useState<ReferenceBuildingType[]>([]);
   const [demoZips, setDemoZips] = useState<ReferenceDemoZip[]>([]);
+  const [referenceError, setReferenceError] = useState<string | null>(null);
+  const [touched, setTouched] = useState({ zip: false, area: false });
   const [zip, setZip] = useState(storedFacility?.zip_code ?? "");
   const [buildingType, setBuildingType] = useState<BuildingType>(
     storedFacility?.building_type ?? "office",
@@ -35,11 +37,24 @@ export default function FacilityPage() {
     storedFacility?.vintage ?? "",
   );
 
-  useEffect(() => {
+  const loadReference = useCallback(() => {
+    setReferenceError(null);
     const client = getApiClient();
-    client.getBuildingTypes().then(setBuildingTypes).catch(() => {});
-    client.getDemoZips().then(setDemoZips).catch(() => {});
+    Promise.all([client.getBuildingTypes(), client.getDemoZips()])
+      .then(([types, zips]) => {
+        setBuildingTypes(types);
+        setDemoZips(zips);
+      })
+      .catch((e) =>
+        setReferenceError(
+          e instanceof Error ? e.message : "Reference data could not be loaded.",
+        ),
+      );
   }, []);
+
+  useEffect(() => {
+    loadReference();
+  }, [loadReference]);
 
   useEffect(() => {
     const facility: FacilityInput = {
@@ -60,16 +75,13 @@ export default function FacilityPage() {
 
   return (
     <div className="space-y-8">
-      {error && (
-        <div
-          role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-        >
-          <p className="font-semibold">{error.title}</p>
-          <p className="mt-0.5">{error.detail}</p>
-        </div>
+      {referenceError && (
+        <ErrorPanel
+          title="Reference data unavailable"
+          detail={`${referenceError} You can still enter a ZIP and use the default building type.`}
+          onRetry={loadReference}
+        />
       )}
-
       <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 className="text-base font-semibold text-slate-900">
           Where is your facility?
@@ -79,10 +91,13 @@ export default function FacilityPage() {
           local tariffs.
         </p>
         <div className="mt-4">
-          <ZipLookup zip={zip} demoZips={demoZips} onChange={setZip} />
-          {errors.zip_code && (
-            <p className="mt-1 text-xs text-red-600">{errors.zip_code}</p>
-          )}
+          <ZipLookup
+            zip={zip}
+            demoZips={demoZips}
+            onChange={setZip}
+            onBlur={() => setTouched((t) => ({ ...t, zip: true }))}
+            error={touched.zip ? errors.zip_code : undefined}
+          />
         </div>
       </section>
 
@@ -105,12 +120,12 @@ export default function FacilityPage() {
         </h2>
         <div className="mt-4 flex flex-wrap gap-8">
           <div>
-            <FloorAreaInput value={area} onChange={setArea} />
-            {errors.floor_area_sqft && (
-              <p className="mt-1 text-xs text-red-600">
-                {errors.floor_area_sqft}
-              </p>
-            )}
+            <FloorAreaInput
+              value={area}
+              onChange={setArea}
+              onBlur={() => setTouched((t) => ({ ...t, area: true }))}
+              error={touched.area ? errors.floor_area_sqft : undefined}
+            />
           </div>
           <VintageSelect value={vintage} onChange={setVintage} />
         </div>

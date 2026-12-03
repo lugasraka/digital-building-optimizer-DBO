@@ -1,6 +1,6 @@
 from enum import Enum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class BuildingType(str, Enum):
@@ -78,6 +78,14 @@ class ScenarioConfig(BaseModel):
     co2_reduction_target_pct: float | None = Field(default=None, ge=1, le=100)
     assets: AssetToggles = AssetToggles()
 
+    @model_validator(mode="after")
+    def _target_required_for_target_mode(self) -> "ScenarioConfig":
+        if (self.objective == ObjectiveMode.TARGET_CO2
+                and self.co2_reduction_target_pct is None):
+            raise ValueError(
+                "co2_reduction_target_pct is required when objective is target_co2")
+        return self
+
 
 class OptimizeRequest(BaseModel):
     facility: FacilityInput
@@ -129,6 +137,7 @@ class OptimizeResponse(BaseModel):
     baseline_scope1_tco2e: float
     baseline_scope2_tco2e: float
     baseline_total_tco2e: float
+    co2_reduction_pct: float
     sizing: AssetSizing | None
     dispatch: DispatchSummary
     hourly_import_kw: list[float]
@@ -160,3 +169,4 @@ class ResilienceResponse(BaseModel):
     overall_before: float
     overall_after: float
     hazards: list[HazardScore]
+    hazard_source: str

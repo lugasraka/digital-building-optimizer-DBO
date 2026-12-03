@@ -1,7 +1,4 @@
 {
- "meta": {
-  "source": "captured from backend 1d65602 (GET /api/v1/reference/*)"
- },
  "building_types": [
   {
    "value": "office",
@@ -72,6 +69,27 @@
   "eaas_fee_share": 0.85,
   "analysis_years": 15,
   "gas_kgco2e_per_mmbtu": 53.06,
+  "engine_version": "dbo-1.1",
+  "tax_rate": 0.21,
+  "macrs_schedule": [
+   0.2,
+   0.32,
+   0.192,
+   0.1152,
+   0.1152,
+   0.0576
+  ],
+  "pv_degradation": 0.005,
+  "augmentation_year": 11,
+  "augmentation_fraction": 0.4,
+  "pv_packing_kw_per_sqft": 0.01,
+  "bess_power_ratio": 0.3,
+  "battery_efficiency": 0.95,
+  "export_credit_fraction": 0.5,
+  "unmet_penalty_usd_per_kwh": 10000.0,
   "provenance": "representative meteorological year; CBECS-derived benchmarks"
+ },
+ "meta": {
+  "source": "captured from backend 8b582af-dirty (GET /api/v1/reference/*)"
  }
 }

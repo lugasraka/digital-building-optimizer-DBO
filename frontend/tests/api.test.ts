@@ -69,10 +69,21 @@ describe("mock client", () => {
         assets: { pv: true, bess: true, heat_pump: true },
       },
     });
+    expect(o.co2_reduction_pct).toBeGreaterThanOrEqual(0);
     expect(o.hourly_import_kw).toHaveLength(8760);
     expect(o.hourly_export_kw).toHaveLength(8760);
     expect(o.hourly_bess_soc_kwh).toHaveLength(8760);
     expect(o.sizing).not.toBeNull();
+  });
+
+  it("postBaseline supports the second mock-mode ZIP", async () => {
+    const client = createApiClient("http://x", true);
+    const b = await client.postBaseline({ ...FACILITY, zip_code: "10001" });
+    expect(b.zip_code).toBe("10001");
+    expect(b.hourly_electric_kw).toHaveLength(8760);
+    expect(
+      b.monthly.reduce((sum, m) => sum + m.electricity_kwh, 0),
+    ).toBeCloseTo(b.annual_electricity_kwh, 6);
   });
 
   it("reference endpoints resolve from fixtures", async () => {
@@ -81,10 +92,11 @@ describe("mock client", () => {
     expect(types).toHaveLength(6);
     expect(types[0]).toEqual({ value: "office", label: "Office" });
     const zips = await client.getDemoZips();
-    expect(zips).toHaveLength(8);
+    expect(zips.map((z) => z.zip)).toEqual(["94105", "10001"]);
     const a = await client.getAssumptions();
     expect(a.pv_usd_per_kw).toBe(1700);
     expect(a.gas_kgco2e_per_mmbtu).toBe(53.06);
+    expect(a.engine_version).toBe("dbo-1.1");
   });
 });
 

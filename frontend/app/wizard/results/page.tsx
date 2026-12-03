@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import { CashflowChart } from "@/components/charts/CashflowChart";
@@ -10,178 +11,305 @@ import { FinancialComparison } from "@/components/results/FinancialComparison";
 import { ResilienceCard } from "@/components/results/ResilienceCard";
 import { SizingCard } from "@/components/results/SizingCard";
 import { TargetBanner } from "@/components/results/TargetBanner";
-import { formatKwh, formatTco2e } from "@/lib/format";
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorPanel,
+  KpiStrip,
+  LoadingState,
+  SectionHeading,
+} from "@/components/ui";
+import {
+  formatKwh,
+  formatPercent,
+  formatTco2e,
+  formatUsd,
+  formatYears,
+} from "@/lib/format";
+import { OBJECTIVE_LABELS } from "@/lib/labels";
 import { useWizard } from "@/store/wizard";
 
-function ErrorPanel({
-  title,
-  detail,
-  onRetry,
-}: {
-  title: string;
-  detail: string;
-  onRetry: () => void;
-}) {
-  return (
-    <div
-      role="alert"
-      className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-    >
-      <p className="font-semibold">{title}</p>
-      <p className="mt-0.5">{detail}</p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="mt-3 rounded-lg bg-red-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-800"
-      >
-        Retry
-      </button>
-    </div>
-  );
-}
-
 export default function ResultsPage() {
+  const router = useRouter();
   const facility = useWizard((s) => s.facility);
   const scenario = useWizard((s) => s.scenario);
+  const baseline = useWizard((s) => s.baseline);
   const optimize = useWizard((s) => s.optimize);
   const resilience = useWizard((s) => s.resilience);
-  const loading = useWizard((s) => s.loading);
-  const error = useWizard((s) => s.error);
+  const baselinePending = useWizard((s) => s.pending.baseline);
+  const optimizePending = useWizard((s) => s.pending.optimize);
+  const resiliencePending = useWizard((s) => s.pending.resilience);
+  const baselineError = useWizard((s) => s.errors.baseline);
+  const optimizeError = useWizard((s) => s.errors.optimize);
+  const resilienceError = useWizard((s) => s.errors.resilience);
+  const runBaseline = useWizard((s) => s.runBaseline);
   const runOptimize = useWizard((s) => s.runOptimize);
   const runResilience = useWizard((s) => s.runResilience);
+  const notice = useWizard((s) => s.notice);
+  const setNotice = useWizard((s) => s.setNotice);
 
   useEffect(() => {
     if (!facility) return;
-    if (!optimize) runOptimize();
-    if (!resilience) runResilience();
-  }, [facility, optimize, resilience, runOptimize, runResilience]);
+    if (!baseline && !baselinePending) runBaseline();
+    if (!optimize && !optimizePending) runOptimize();
+    if (!resilience && !resiliencePending) runResilience();
+  }, [
+    facility,
+    baseline,
+    baselinePending,
+    optimize,
+    optimizePending,
+    resilience,
+    resiliencePending,
+    runBaseline,
+    runOptimize,
+    runResilience,
+  ]);
 
   if (!facility) {
-    return <p className="text-sm text-slate-500">Enter facility details first.</p>;
+    return (
+      <EmptyState
+        title="Enter your facility first"
+        description="Results need a ZIP code, building type, and floor area. It only takes three inputs."
+        action={
+          <Button onClick={() => router.push("/wizard/facility")}>
+            Go to facility
+          </Button>
+        }
+      />
+    );
   }
 
-  const busy = loading === "results" || (!optimize && !resilience && !error);
+  const target = scenario.co2_reduction_target_pct;
+  const kpis = optimize
+    ? [
+        {
+          label: "Annual savings",
+          value: optimize.financials
+            ? formatUsd(optimize.financials.annual_savings_yr1_usd)
+            : "—",
+        },
+        {
+          label: "Net CapEx",
+          value: optimize.financials
+            ? formatUsd(optimize.financials.capex_net_usd)
+            : "—",
+        },
+        {
+          label: "NPV",
+          value: optimize.financials
+            ? formatUsd(
+                Math.max(
+                  optimize.financials.npv_usd,
+                  optimize.financials.eaas_npv_customer_benefit_usd,
+                ),
+              )
+            : "—",
+          hint: optimize.financials
+            ? optimize.financials.npv_usd >=
+              optimize.financials.eaas_npv_customer_benefit_usd
+              ? "Direct CapEx"
+              : "EaaS"
+            : undefined,
+        },
+        {
+          label: "Payback",
+          value:
+            optimize.financials?.simple_payback_years != null
+              ? formatYears(optimize.financials.simple_payback_years)
+              : "—",
+        },
+        {
+          label: "CO₂ reduction",
+          value: formatPercent(optimize.co2_reduction_pct),
+        },
+        {
+          label: "Target",
+          value:
+            scenario.objective === "target_co2" && target != null
+              ? optimize.target_met
+                ? "Met"
+                : "Not met"
+              : "Financial",
+        },
+      ]
+    : [];
 
   return (
     <div className="space-y-8">
-      {optimize && <TargetBanner optimize={optimize} />}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+            Results
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            {facility.zip_code} · {facility.building_type.replace(/_/g, " ")} ·{" "}
+            {Math.round(facility.floor_area_sqft).toLocaleString()} sqft ·{" "}
+            {OBJECTIVE_LABELS[scenario.objective]}
+            {scenario.objective === "target_co2" && target != null
+              ? ` (${target}%)`
+              : ""}
+          </p>
+        </div>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            void runOptimize();
+            void runResilience();
+          }}
+          disabled={optimizePending || resiliencePending}
+        >
+          {optimizePending || resiliencePending ? "Re-running…" : "Re-run analysis"}
+        </Button>
+      </div>
 
-      {busy && !optimize && !resilience && (
-        <p className="text-sm text-slate-500">
-          Running optimization and resilience scoring…
-        </p>
+      {notice && (
+        <div
+          role="status"
+          className="flex items-start justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+        >
+          <span>{notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className="text-xs font-semibold underline underline-offset-4"
+          >
+            Dismiss
+          </button>
+        </div>
       )}
 
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="text-base font-semibold text-slate-900">
-          Recommended asset package
-        </h2>
-        <div className="mt-4">
-          {optimize === null ? (
-            error ? (
-              <ErrorPanel
-                title={error.title}
-                detail={error.detail}
-                onRetry={runOptimize}
-              />
-            ) : null
-          ) : optimize.sizing === null ? (
-            <div className="rounded-lg bg-slate-50 px-4 py-6 text-center">
-              <p className="text-sm font-medium text-slate-700">
-                No assets recommended
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Keeping current operations is optimal for this objective —
-                modeled savings do not justify the investment.
-              </p>
-            </div>
-          ) : (
-            <>
-              <SizingCard sizing={optimize.sizing} />
-              <div className="mt-6">
-                <FinancialComparison financials={optimize.financials!} />
-              </div>
-            </>
-          )}
-        </div>
-      </section>
+      {baselineError && (
+        <ErrorPanel
+          title={baselineError.title}
+          detail={`${baselineError.detail} The summary needs a baseline, so retry before continuing.`}
+          onRetry={runBaseline}
+        />
+      )}
 
-      {optimize !== null && optimize.sizing !== null && optimize.financials !== null && (
+      {optimize ? (
+        <KpiStrip items={kpis} />
+      ) : optimizePending ? (
+        <LoadingState label="Running the hourly optimization…" />
+      ) : optimizeError ? (
+        <ErrorPanel
+          title={optimizeError.title}
+          detail={optimizeError.detail}
+          onRetry={runOptimize}
+        />
+      ) : null}
+
+      <Card>
+        <SectionHeading
+          title="Recommended asset package"
+          hint="Sizing comes from the hourly dispatch model under your selected objective."
+        />
+        {optimize === null ? (
+          optimizePending ? (
+            <LoadingState label="Evaluating asset packages…" />
+          ) : optimizeError ? (
+            <ErrorPanel
+              title={optimizeError.title}
+              detail={optimizeError.detail}
+              onRetry={runOptimize}
+            />
+          ) : (
+            <LoadingState label="Waiting to run the optimization…" />
+          )
+        ) : optimize.sizing === null ? (
+          <EmptyState
+            title="No assets recommended"
+            description="Keeping current operations is optimal for this objective — modeled savings do not justify the investment. Try a different objective or enable more assets."
+            action={
+              <Button onClick={() => router.push("/wizard/scenario")}>
+                Adjust scenario
+              </Button>
+            }
+          />
+        ) : (
+          <>
+            <SizingCard sizing={optimize.sizing} />
+            {optimize.financials && (
+              <div className="mt-6">
+                <FinancialComparison financials={optimize.financials} />
+              </div>
+            )}
+          </>
+        )}
+      </Card>
+
+      {optimize && <TargetBanner optimize={optimize} targetPct={target} />}
+
+      {optimize?.sizing && optimize.financials && (
         <>
-          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="flex items-baseline justify-between">
-              <h2 className="text-base font-semibold text-slate-900">
-                Dispatch
-              </h2>
-              <span className="text-xs text-slate-400">
-                Annual import {formatKwh(optimize.dispatch.annual_import_kwh)} ·{" "}
-                {optimize.dispatch.unmet_hours > 0
-                  ? `${optimize.dispatch.unmet_hours} unmet hours (load-shed slack)`
-                  : "no unmet load"}
-              </span>
-            </div>
-            <div className="mt-4">
-              <DispatchHeatmap optimize={optimize} />
-            </div>
-          </section>
+          <Card>
+            <SectionHeading
+              title="Dispatch"
+              hint={`Annual import ${formatKwh(
+                optimize.dispatch.annual_import_kwh,
+              )}${
+                optimize.dispatch.unmet_hours > 0
+                  ? ` · ${optimize.dispatch.unmet_hours} unmet hours (load-shed slack)`
+                  : " · no unmet load"
+              }`}
+            />
+            <DispatchHeatmap optimize={optimize} />
+          </Card>
 
           <div className="grid gap-6 lg:grid-cols-2">
-            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="text-base font-semibold text-slate-900">
-                CapEx vs Energy-as-a-Service
-              </h2>
+            <Card>
+              <SectionHeading title="CapEx vs Energy-as-a-Service" />
               <CashflowChart financials={optimize.financials} />
-            </section>
-            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="text-base font-semibold text-slate-900">
-                Emissions trajectory
-              </h2>
+            </Card>
+            <Card>
+              <SectionHeading title="Emissions trajectory" />
               <EmissionsTrajectoryChart optimize={optimize} />
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="mt-2 text-xs text-slate-500">
                 Baseline total {formatTco2e(optimize.baseline_total_tco2e)} ·
                 Scope 1 {formatTco2e(optimize.baseline_scope1_tco2e)} · Scope 2{" "}
                 {formatTco2e(optimize.baseline_scope2_tco2e)}
               </p>
-            </section>
+            </Card>
           </div>
         </>
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="text-base font-semibold text-slate-900">
-            Climate resilience
-          </h2>
-          <div className="mt-4">
-            {resilience === null ? (
-              error ? (
-                <ErrorPanel
-                  title={error.title}
-                  detail={error.detail}
-                  onRetry={runResilience}
-                />
-              ) : null
-            ) : (
-              <ResilienceCard resilience={resilience} />
-            )}
-          </div>
-        </section>
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="text-base font-semibold text-slate-900">
-            Hazard scores
-          </h2>
-          <div className="mt-4">
-            {resilience && <ResilienceRadar resilience={resilience} />}
-          </div>
-        </section>
+        <Card>
+          <SectionHeading title="Climate resilience" />
+          {resilience ? (
+            <ResilienceCard resilience={resilience} />
+          ) : resiliencePending ? (
+            <LoadingState label="Scoring climate hazards…" />
+          ) : resilienceError ? (
+            <ErrorPanel
+              title={resilienceError.title}
+              detail={resilienceError.detail}
+              onRetry={runResilience}
+            />
+          ) : (
+            <LoadingState label="Waiting to score climate hazards…" />
+          )}
+        </Card>
+        <Card>
+          <SectionHeading title="Hazard scores" />
+          {resilience ? (
+            <ResilienceRadar resilience={resilience} />
+          ) : (
+            <p className="text-sm text-slate-600">
+              Hazard scores appear once the resilience request finishes.
+            </p>
+          )}
+        </Card>
       </div>
 
-      <p className="text-xs text-slate-400">
-        Objective: {scenario.objective}
-        {scenario.objective === "target_co2"
-          ? ` · target ${scenario.co2_reduction_target_pct}%`
-          : ""}
-      </p>
+      {resilience && (
+        <p className="text-xs text-slate-500">
+          Hazard source: {resilience.hazard_source}. Scores are relative
+          screening indices, not site-specific risk assessments.
+        </p>
+      )}
     </div>
   );
 }

@@ -3,13 +3,29 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { downloadCsv, summaryCsv } from "@/lib/csv";
+import {
+  Button,
+  Card,
+  EmptyState,
+  SectionHeading,
+} from "@/components/ui";
 import { getApiClient } from "@/lib/api";
+import { downloadCsv, summaryCsv } from "@/lib/csv";
+import {
+  formatPercent,
+  formatTco2e,
+  formatUsd,
+  formatYears,
+} from "@/lib/format";
+import {
+  CLIMATE_ZONE_LABELS,
+  OBJECTIVE_LABELS,
+  VINTAGE_LABELS,
+  enumLabel,
+} from "@/lib/labels";
 import { downloadPdfReport } from "@/lib/pdf/download";
-import { formatPercent, formatTco2e, formatUsd } from "@/lib/format";
 import type { OptimizeResponse, ReferenceBuildingType } from "@/lib/types";
 import { useWizard } from "@/store/wizard";
-import { Button, Card, SectionHeading } from "@/components/ui";
 
 function recommendation(optimize: OptimizeResponse): string {
   if (optimize.sizing === null || optimize.financials === null) {
@@ -37,32 +53,54 @@ function recommendation(optimize: OptimizeResponse): string {
 }
 
 export default function SummaryPage() {
+  const router = useRouter();
   const facility = useWizard((s) => s.facility);
+  const scenario = useWizard((s) => s.scenario);
   const baseline = useWizard((s) => s.baseline);
   const optimize = useWizard((s) => s.optimize);
   const resilience = useWizard((s) => s.resilience);
   const reset = useWizard((s) => s.reset);
-  const router = useRouter();
 
   const [buildingTypes, setBuildingTypes] = useState<ReferenceBuildingType[]>([]);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
+
   useEffect(() => {
-    getApiClient().getBuildingTypes().then(setBuildingTypes).catch(() => {});
+    getApiClient()
+      .getBuildingTypes()
+      .then(setBuildingTypes)
+      .catch(() => {});
   }, []);
+
   const typeLabel =
     buildingTypes.find((t) => t.value === facility?.building_type)?.label ??
-    facility?.building_type ??
+    facility?.building_type?.replace(/_/g, " ") ??
     "";
 
   if (!facility || !baseline || !optimize || !resilience) {
-    return <p className="text-sm text-slate-500">Complete the wizard first.</p>;
+    return (
+      <EmptyState
+        title="Complete the analysis first"
+        description="The summary needs a baseline, optimization, and resilience result. Finish the earlier steps, then come back."
+        action={
+          <Button onClick={() => router.push("/wizard/results")}>
+            Go to results
+          </Button>
+        }
+      />
+    );
   }
 
-  const onDownload = () => {
+  const onDownloadCsv = () => {
     downloadCsv(
       `dbo-summary-${facility.zip_code}.csv`,
-      summaryCsv({ baseline, optimize, resilience }),
+      summaryCsv({
+        baseline,
+        optimize,
+        resilience,
+        facility,
+        scenario,
+      }),
     );
   };
 
@@ -75,7 +113,7 @@ export default function SummaryPage() {
         baseline,
         optimize,
         resilience,
-        buildingTypeLabel: typeLabel,
+        buildingTypeLabel: typeLabel || facility.building_type,
       });
     } catch (e) {
       setPdfError(
@@ -87,12 +125,16 @@ export default function SummaryPage() {
   };
 
   const topHazard = [...resilience.hazards].sort((a, b) => b.before - a.before)[0];
-
   const year1 =
     optimize.emissions_trajectory.length > 0
       ? optimize.emissions_trajectory[0].scope1_tco2e +
         optimize.emissions_trajectory[0].scope2_tco2e
       : null;
+  const assets = [
+    scenario.assets.pv ? "Solar PV" : null,
+    scenario.assets.bess ? "Battery" : null,
+    scenario.assets.heat_pump ? "Heat pump" : null,
+  ].filter(Boolean);
 
   return (
     <div className="space-y-8">
@@ -105,7 +147,7 @@ export default function SummaryPage() {
           <div>
             <dt className="text-xs uppercase tracking-wide text-slate-500">Facility</dt>
             <dd className="num mt-1 font-medium text-slate-900">{typeLabel}</dd>
-            <dd className="text-slate-500">
+            <dd className="text-slate-600">
               {facility.zip_code} · {baseline.county_name}
             </dd>
           </div>
@@ -133,6 +175,65 @@ export default function SummaryPage() {
         </p>
       </Card>
 
+      <Card>
+        <SectionHeading
+          title="Scenario behind these results"
+          hint="The exact inputs used for this run."
+        />
+        <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-slate-500">Objective</dt>
+            <dd className="mt-1 font-medium text-slate-900">
+              {OBJECTIVE_LABELS[scenario.objective]}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-slate-500">Target</dt>
+            <dd className="num mt-1 font-medium text-slate-900">
+              {scenario.objective === "target_co2" &&
+              scenario.co2_reduction_target_pct != null
+                ? formatPercent(scenario.co2_reduction_target_pct)
+                : "Financial return"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-slate-500">Assets enabled</dt>
+            <dd className="mt-1 font-medium text-slate-900">
+              {assets.length > 0 ? assets.join(" · ") : "None"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-slate-500">Climate zone</dt>
+            <dd className="mt-1 font-medium text-slate-900">
+              {enumLabel(baseline.climate_zone_group, CLIMATE_ZONE_LABELS)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-slate-500">Vintage</dt>
+            <dd className="mt-1 font-medium text-slate-900">
+              {facility.vintage
+                ? VINTAGE_LABELS[facility.vintage]
+                : "Default (1980–2004)"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-slate-500">Hazard source</dt>
+            <dd className="mt-1 text-slate-700">{resilience.hazard_source}</dd>
+          </div>
+        </dl>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Button onClick={() => router.push("/wizard/action")}>
+            Continue to action plan
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => router.push("/wizard/scenario")}
+          >
+            Edit scenario and re-run
+          </Button>
+        </div>
+      </Card>
+
       {optimize.sizing !== null && optimize.financials !== null && year1 !== null && (
         <Card>
           <SectionHeading title="Financial outlook" />
@@ -158,18 +259,21 @@ export default function SummaryPage() {
             <div>
               <p className="text-xs uppercase tracking-wide text-slate-500">Simple payback</p>
               <p className="num mt-1 font-medium text-slate-900">
-                {optimize.financials.simple_payback_years !== null
-                  ? `${optimize.financials.simple_payback_years.toFixed(1)} yr`
+                {optimize.financials.simple_payback_years != null
+                  ? formatYears(optimize.financials.simple_payback_years)
                   : "—"}
               </p>
             </div>
           </div>
           <p className="mt-3 flex items-center gap-2 text-sm text-emerald-700">
-            <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+            <span
+              className="inline-block h-2 w-2 rounded-full bg-emerald-500"
+              aria-hidden="true"
+            />
             Projected year-one emissions:{" "}
             <span className="num font-semibold">{formatTco2e(year1)}/yr</span> —{" "}
             <span className="num font-semibold">
-              {formatPercent((1 - year1 / optimize.baseline_total_tco2e) * 100)}
+              {formatPercent(optimize.co2_reduction_pct)}
             </span>{" "}
             below baseline.
           </p>
@@ -180,7 +284,8 @@ export default function SummaryPage() {
         <SectionHeading title="Resilience highlights" />
         <p className="text-sm leading-relaxed text-slate-700">
           Overall exposure improves from{" "}
-          <span className="num font-semibold">{resilience.overall_before}</span> to{" "}
+          <span className="num font-semibold">{resilience.overall_before}</span>{" "}
+          to{" "}
           <span className="num font-semibold text-emerald-700">
             {resilience.overall_after}
           </span>{" "}
@@ -189,6 +294,10 @@ export default function SummaryPage() {
             {topHazard.hazard.replace(/_/g, " ")}
           </span>{" "}
           at {topHazard.before} before mitigation.
+        </p>
+        <p className="mt-2 text-xs text-slate-500">
+          Source: {resilience.hazard_source}. Relative screening scores, not a
+          site-specific risk assessment.
         </p>
       </Card>
 
@@ -201,7 +310,7 @@ export default function SummaryPage() {
           <Button variant="accent" onClick={onDownloadPdf} disabled={pdfBusy}>
             {pdfBusy ? "Generating PDF…" : "Download PDF report"}
           </Button>
-          <Button variant="secondary" onClick={onDownload}>
+          <Button variant="secondary" onClick={onDownloadCsv}>
             Download CSV
           </Button>
           <Button variant="ghost" onClick={() => router.push("/methods")}>

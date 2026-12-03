@@ -1,6 +1,7 @@
 import os
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
@@ -49,6 +50,28 @@ def create_app() -> FastAPI:
     @app.exception_handler(InfeasibleTarget)
     async def _target_handler(_req, exc: InfeasibleTarget):
         return _problem(422, "Infeasible decarbonization target", str(exc))
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation_handler(_req: Request, exc: RequestValidationError):
+        errors = [
+            {
+                "loc": ".".join(str(part) for part in err.get("loc", ())),
+                "msg": str(err.get("msg", "invalid value")),
+                "type": str(err.get("type", "value_error")),
+            }
+            for err in exc.errors()
+        ]
+        return JSONResponse(
+            status_code=422,
+            media_type="application/problem+json",
+            content={
+                "type": "about:blank",
+                "title": "Request validation failed",
+                "status": 422,
+                "detail": errors[0]["msg"] if errors else "Invalid request",
+                "errors": errors,
+            },
+        )
 
     app.include_router(baseline_router, prefix="/api/v1")
     app.include_router(optimize_router, prefix="/api/v1")

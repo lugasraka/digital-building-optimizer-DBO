@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useShallow } from "zustand/react/shallow";
 
+import { Button } from "@/components/ui";
 import { STEPS, useWizard } from "@/store/wizard";
 
 export function WizardNav() {
@@ -28,26 +29,31 @@ export function WizardNav() {
 
   return (
     <footer className="sticky bottom-0 border-t bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
-        <button
-          type="button"
+      <div className="mx-auto grid max-w-5xl grid-cols-2 gap-3 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:flex sm:items-center sm:justify-between">
+        <Button
+          variant="secondary"
           onClick={() => prev && router.push(`/wizard/${prev}`)}
           disabled={!prev}
-          className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+          className="w-full sm:w-auto"
         >
           Back
-        </button>
+        </Button>
         {next ? (
-          <button
-            type="button"
+          <Button
             onClick={() => router.push(`/wizard/${next}`)}
             disabled={!canNext}
-            className="rounded-lg bg-brand-700 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-40"
+            className="w-full sm:w-auto"
           >
             Next
-          </button>
+          </Button>
         ) : (
-          <span className="text-sm text-slate-400">Done</span>
+          <Button
+            variant="secondary"
+            onClick={() => router.push("/projects")}
+            className="w-full sm:w-auto"
+          >
+            View projects
+          </Button>
         )}
       </div>
     </footer>

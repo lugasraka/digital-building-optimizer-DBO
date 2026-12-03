@@ -1,5 +1,16 @@
 import { expect, test } from "@playwright/test";
 
+test("mock mode supports the New York demo ZIP", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New York, NY" }).click();
+  await page.getByLabel("Floor area (sqft)").fill("50000");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+
+  await expect(page).toHaveURL(/\/wizard\/baseline/);
+  await expect(page.getByText("Monthly load profile")).toBeVisible();
+  await expect(page.getByText("Annual electricity")).toBeVisible();
+});
+
 test("full wizard happy path in mock mode", async ({ page }) => {
   // Landing redirects into the wizard.
   await page.goto("/");

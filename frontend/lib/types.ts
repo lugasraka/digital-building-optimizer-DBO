@@ -117,6 +117,7 @@ export interface OptimizeResponse {
   baseline_scope1_tco2e: number;
   baseline_scope2_tco2e: number;
   baseline_total_tco2e: number;
+  co2_reduction_pct: number;
   sizing: AssetSizing | null;
   dispatch: DispatchSummary;
   hourly_import_kw: number[];
@@ -148,6 +149,7 @@ export interface ResilienceResponse {
   overall_before: number;
   overall_after: number;
   hazards: HazardScore[];
+  hazard_source: string;
 }
 
 // Reference endpoints (Plan 1 Task 15)
@@ -171,6 +173,17 @@ export interface ReferenceAssumptions {
   eaas_fee_share: number;
   analysis_years: number;
   gas_kgco2e_per_mmbtu: number;
+  engine_version: string;
+  tax_rate: number;
+  macrs_schedule: number[];
+  pv_degradation: number;
+  augmentation_year: number;
+  augmentation_fraction: number;
+  pv_packing_kw_per_sqft: number;
+  bess_power_ratio: number;
+  battery_efficiency: number;
+  export_credit_fraction: number;
+  unmet_penalty_usd_per_kwh: number;
   provenance: string;
 }
 

@@ -17,7 +17,7 @@ def test_optimize_contract():
     assert resp.status_code == 200
     data = resp.json()
     for key in ("sizing", "dispatch", "financials", "emissions_trajectory",
-                "evaluation_log"):
+                "evaluation_log", "co2_reduction_pct"):
         assert key in data
     assert len(data["emissions_trajectory"]) == 15
 
@@ -29,12 +29,23 @@ def test_optimize_deterministic_bytes():
     assert a == b
 
 
-def test_infeasible_target_problem_json():
+def test_infeasible_target_returns_max_achievable_result():
     body = {**BODY, "scenario": {"objective": "target_co2",
                                  "co2_reduction_target_pct": 99.9}}
     resp = TestClient(create_app()).post("/api/v1/optimize", json=body)
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["target_met"] is False
+    assert data["co2_reduction_pct"] < 99.9
+
+
+def test_target_mode_requires_target_problem_json():
+    body = {**BODY, "scenario": {"objective": "target_co2"}}
+    resp = TestClient(create_app()).post("/api/v1/optimize", json=body)
     assert resp.status_code == 422
-    assert resp.json()["title"] == "Infeasible decarbonization target"
+    assert resp.headers["content-type"].startswith("application/problem+json")
+    assert resp.json()["title"] == "Request validation failed"
+    assert resp.json()["errors"]
 
 
 def test_optimize_response_includes_hourly_dispatch():

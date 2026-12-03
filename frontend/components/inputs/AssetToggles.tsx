@@ -29,7 +29,7 @@ export function AssetToggles({ value, onChange }: AssetTogglesProps) {
                 <span className="block text-sm font-medium text-slate-800">
                   {o.title}
                 </span>
-                <span className="block text-xs text-slate-500">{o.blurb}</span>
+                <span className="block text-xs text-slate-600">{o.blurb}</span>
               </span>
               <input
                 type="checkbox"
@@ -37,7 +37,7 @@ export function AssetToggles({ value, onChange }: AssetTogglesProps) {
                 onChange={(e) =>
                   onChange({ ...value, [o.key]: e.target.checked })
                 }
-                className="h-4 w-4 rounded accent-brand-700"
+                className="h-5 w-5 rounded accent-brand-700"
               />
             </label>
           );

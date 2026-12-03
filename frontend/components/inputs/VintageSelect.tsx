@@ -35,7 +35,7 @@ export function VintageSelect({ value, onChange }: VintageSelectProps) {
           </option>
         ))}
       </select>
-      <p className="mt-1 text-xs text-slate-400">
+      <p className="mt-1 text-xs text-slate-500">
         Defaults to 1980–2004 when left blank.
       </p>
     </div>

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from engine.baseline import compute_baseline
+from engine.baseline import compute_baseline, monthly_totals
 from engine.models import BuildingType, BaselineRequest
 
 GOLDEN_DIR = Path(__file__).parent / "golden"
@@ -27,6 +27,14 @@ def test_vintage_changes_intensity():
     new = compute_baseline(_req(vintage="post2004"))
     old = compute_baseline(_req(vintage="pre1980"))
     assert new.annual_electricity_kwh < old.annual_electricity_kwh
+
+
+def test_monthly_profile_reconciles_to_annual():
+    r = compute_baseline(_req())
+    assert sum(monthly_totals(r.hourly_electric_kw)) == pytest.approx(
+        r.annual_electricity_kwh, rel=1e-9)
+    assert sum(monthly_totals(r.hourly_gas_mmbtu_per_hour)) == pytest.approx(
+        r.annual_gas_mmbtu, rel=1e-9)
 
 
 def test_golden_snapshots():

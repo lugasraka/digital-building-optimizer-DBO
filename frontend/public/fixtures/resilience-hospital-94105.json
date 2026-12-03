@@ -2,8 +2,8 @@
  "county_fips": "06075",
  "county_name": "San Francisco County",
  "state": "CA",
- "overall_before": 48.3,
- "overall_after": 28.8,
+ "overall_before": 56.4,
+ "overall_after": 33.5,
  "hazards": [
   {
    "hazard": "extreme_heat",
@@ -48,7 +48,8 @@
    ]
   }
  ],
+ "hazard_source": "embedded state-level fallback",
  "meta": {
-  "source": "captured from backend 1d65602 (POST /api/v1/resilience, hospital 94105)"
+  "source": "captured from backend 8b582af-dirty (POST /api/v1/resilience, hospital 94105)"
  }
 }

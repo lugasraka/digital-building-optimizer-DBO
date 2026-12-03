@@ -6,6 +6,7 @@ import { CostBreakdown } from "@/components/charts/CostBreakdown";
 import { EmissionsDonut } from "@/components/charts/EmissionsDonut";
 import { MonthlyLoadChart } from "@/components/charts/MonthlyLoadChart";
 import { MetricCard } from "@/components/results/MetricCard";
+import { Card, ErrorPanel, SectionHeading } from "@/components/ui";
 import {
   formatKwh,
   formatKw,
@@ -18,15 +19,15 @@ import { useWizard } from "@/store/wizard";
 export default function BaselinePage() {
   const facility = useWizard((s) => s.facility);
   const baseline = useWizard((s) => s.baseline);
-  const loading = useWizard((s) => s.loading);
-  const error = useWizard((s) => s.error);
+  const pending = useWizard((s) => s.pending.baseline);
+  const error = useWizard((s) => s.errors.baseline);
   const runBaseline = useWizard((s) => s.runBaseline);
 
   useEffect(() => {
-    if (facility && !baseline && loading !== "baseline") {
+    if (facility && !baseline && !pending) {
       runBaseline();
     }
-  }, [facility, baseline, loading, runBaseline]);
+  }, [facility, baseline, pending, runBaseline]);
 
   if (!facility) {
     return <p className="text-sm text-slate-500">Enter facility details first.</p>;
@@ -36,22 +37,13 @@ export default function BaselinePage() {
     return (
       <div className="space-y-4">
         {error ? (
-          <div
-            role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-          >
-            <p className="font-semibold">{error.title}</p>
-            <p className="mt-0.5">{error.detail}</p>
-            <button
-              type="button"
-              onClick={runBaseline}
-              className="mt-3 rounded-lg bg-red-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-800"
-            >
-              Retry
-            </button>
-          </div>
+          <ErrorPanel
+            title={error.title}
+            detail={error.detail}
+            onRetry={runBaseline}
+          />
         ) : (
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-600">
             Running baseline for {facility.zip_code}…
           </p>
         )}
@@ -83,33 +75,27 @@ export default function BaselinePage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="text-base font-semibold text-slate-900">
-            Emissions by scope
-          </h2>
+        <Card>
+          <SectionHeading title="Emissions by scope" />
           <EmissionsDonut baseline={baseline} />
-        </section>
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="text-base font-semibold text-slate-900">
-            Annual utility spend
-          </h2>
+        </Card>
+        <Card>
+          <SectionHeading title="Annual utility spend" />
           <CostBreakdown baseline={baseline} />
-          <p className="mt-2 text-xs text-slate-400">
-            Electricity ${formatUsd(baseline.spend.electricity_usd)} · Demand
-            charges ${formatUsd(baseline.spend.demand_charges_usd)} · Gas $
+          <p className="mt-2 text-xs text-slate-500">
+            Electricity {formatUsd(baseline.spend.electricity_usd)} · Demand
+            charges {formatUsd(baseline.spend.demand_charges_usd)} · Gas{" "}
             {formatUsd(baseline.spend.gas_usd)}
           </p>
-        </section>
+        </Card>
       </div>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="text-base font-semibold text-slate-900">
-          Monthly load profile
-        </h2>
+      <Card>
+        <SectionHeading title="Monthly load profile" />
         <MonthlyLoadChart baseline={baseline} />
-      </section>
+      </Card>
 
-      <p className="text-xs text-slate-400">{baseline.data_provenance}</p>
+      <p className="text-xs text-slate-500">{baseline.data_provenance}</p>
     </div>
   );
 }

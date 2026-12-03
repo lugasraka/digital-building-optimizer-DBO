@@ -20,10 +20,13 @@ export function EChart({ option, height = 320, ariaLabel }: EChartProps) {
     if (!el) return;
     const chart = echarts.init(el);
     chartRef.current = chart;
+    const resizeObserver = new ResizeObserver(() => chart.resize());
+    resizeObserver.observe(el);
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       chart.setOption({ animation: false });
     }
     return () => {
+      resizeObserver.disconnect();
       chart.dispose();
       chartRef.current = null;
     };

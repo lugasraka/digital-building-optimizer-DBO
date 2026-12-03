@@ -21,15 +21,16 @@ export function TargetSlider({ value, onChange }: TargetSliderProps) {
       <input
         id="co2-target"
         type="range"
-        min={5}
+        min={1}
         max={100}
-        step={5}
+        step={1}
         value={current}
         onChange={(e) => onChange(Number(e.target.value))}
+        aria-valuetext={`${current} percent CO2 reduction`}
         className="mt-2 w-full accent-brand-700"
       />
-      <div className="flex justify-between text-xs text-slate-400">
-        <span>5%</span>
+      <div className="flex justify-between text-xs text-slate-500">
+        <span>1%</span>
         <span>100%</span>
       </div>
     </div>

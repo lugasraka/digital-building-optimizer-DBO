@@ -3,13 +3,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiClient } from "@/lib/api";
 import { ApiError } from "@/lib/api";
 import type {
-  BaselineResponse,
   FacilityInput,
   OptimizeResponse,
   Problem,
   ResilienceResponse,
 } from "@/lib/types";
-import { createWizardStore, type WizardState } from "@/store/wizard";
+import { createWizardStore } from "@/store/wizard";
+import {
+  minBaseline,
+  minOptimize,
+  minResilience,
+} from "./helpers";
 
 const VALID_FACILITY: FacilityInput = {
   zip_code: "94105",
@@ -24,33 +28,6 @@ const PROBLEM: Problem = {
   detail: "ZIP '00000' not in bundled crosswalk",
 };
 
-function minBaseline(): BaselineResponse {
-  return {
-    zip_code: "94105",
-    county_fips: "06075",
-    county_name: "San Francisco County",
-    state: "CA",
-    climate_zone_group: "mixed_dry_marine",
-    tmy_station_id: "KSFO",
-    annual_electricity_kwh: 551250,
-    annual_gas_mmbtu: 1209,
-    scope1_tco2e: 64.16,
-    scope2_tco2e: 132.3,
-    total_tco2e: 196.46,
-    peak_kw: 84.45,
-    spend: {
-      electricity_usd: 120000,
-      demand_charges_usd: 15121,
-      gas_usd: 22973,
-      total_usd: 158094,
-    },
-    monthly: [],
-    hourly_electric_kw: [],
-    hourly_gas_mmbtu_per_hour: [],
-    data_provenance: "synthetic",
-  };
-}
-
 function stubClient(overrides: Partial<ApiClient> = {}): ApiClient {
   const base: ApiClient = {
     getBuildingTypes: vi.fn(),
@@ -63,74 +40,137 @@ function stubClient(overrides: Partial<ApiClient> = {}): ApiClient {
   return { ...base, ...overrides };
 }
 
-function createStore(client: ApiClient) {
-  return createWizardStore(client);
-}
-
 describe("wizard store", () => {
-  let store: ReturnType<typeof createStore>;
+  let store: ReturnType<typeof createWizardStore>;
   beforeEach(() => {
-    store = createStore(stubClient());
+    store = createWizardStore(stubClient());
   });
 
-  it("runBaseline stores the baseline and clears loading", async () => {
+  it("runBaseline stores the baseline and clears pending", async () => {
     const postBaseline = vi.fn().mockResolvedValue(minBaseline());
-    store = createStore(stubClient({ postBaseline }));
+    store = createWizardStore(stubClient({ postBaseline }));
     store.getState().setFacility(VALID_FACILITY);
     await store.getState().runBaseline();
     const s = store.getState();
     expect(s.baseline).toEqual(minBaseline());
-    expect(s.loading).toBeNull();
-    expect(s.error).toBeNull();
+    expect(s.pending.baseline).toBe(false);
+    expect(s.errors.baseline).toBeNull();
   });
 
-  it("loading is set while the request is in flight", async () => {
-    let resolve!: (b: BaselineResponse) => void;
+  it("sets pending while each request is in flight", async () => {
+    let resolve!: (b: ReturnType<typeof minBaseline>) => void;
     const postBaseline = vi.fn().mockReturnValue(
-      new Promise<BaselineResponse>((r) => {
+      new Promise<ReturnType<typeof minBaseline>>((r) => {
         resolve = r;
       }),
     );
-    store = createStore(stubClient({ postBaseline }));
+    store = createWizardStore(stubClient({ postBaseline }));
     store.getState().setFacility(VALID_FACILITY);
     const pending = store.getState().runBaseline();
-    expect(store.getState().loading).toBe("baseline");
+    expect(store.getState().pending.baseline).toBe(true);
     resolve(minBaseline());
     await pending;
-    expect(store.getState().loading).toBeNull();
+    expect(store.getState().pending.baseline).toBe(false);
   });
 
-  it("surfaces client errors on the baseline step", async () => {
+  it("keeps request errors independent", async () => {
     const postBaseline = vi.fn().mockRejectedValue(new ApiError(PROBLEM));
-    store = createStore(stubClient({ postBaseline }));
-    store.getState().setFacility({ ...VALID_FACILITY, zip_code: "00000" });
-    await store.getState().runBaseline();
-    const s = store.getState();
-    expect(s.error).toEqual(PROBLEM);
-    expect(s.baseline).toBeNull();
-    expect(s.loading).toBeNull();
-  });
-
-  it("setScenario merges partial updates", () => {
-    store.getState().setScenario({ assets: { bess: false } });
-    const s = store.getState().scenario;
-    expect(s.assets).toEqual({ pv: true, bess: false, heat_pump: true });
-    expect(s.objective).toBe("max_npv");
-    store.getState().setScenario({ objective: "target_co2", co2_reduction_target_pct: 40 });
-    expect(store.getState().scenario.objective).toBe("target_co2");
-    expect(store.getState().scenario.co2_reduction_target_pct).toBe(40);
-  });
-
-  it("reset clears all results and returns to the facility step", async () => {
-    const postBaseline = vi.fn().mockResolvedValue(minBaseline());
-    const postOptimize = vi.fn().mockResolvedValue({} as OptimizeResponse);
-    const postResilience = vi.fn().mockResolvedValue({} as ResilienceResponse);
-    store = createStore(stubClient({ postBaseline, postOptimize, postResilience }));
+    const postOptimize = vi.fn().mockResolvedValue(minOptimize());
+    const postResilience = vi.fn().mockRejectedValue(new ApiError(PROBLEM));
+    store = createWizardStore(
+      stubClient({ postBaseline, postOptimize, postResilience }),
+    );
     store.getState().setFacility(VALID_FACILITY);
     await store.getState().runBaseline();
     await store.getState().runOptimize();
     await store.getState().runResilience();
-    store.getState().setActiveStep("summary");
+    const s = store.getState();
+    expect(s.errors.baseline).toEqual(PROBLEM);
+    expect(s.errors.resilience).toEqual(PROBLEM);
+    expect(s.errors.optimize).toBeNull();
+    expect(s.optimize).toEqual(minOptimize());
+  });
+
+  it("setScenario merges partial updates and invalidates optimize/resilience", async () => {
+    const postBaseline = vi.fn().mockResolvedValue(minBaseline());
+    const postOptimize = vi.fn().mockResolvedValue(minOptimize());
+    const postResilience = vi.fn().mockResolvedValue(minResilience());
+    store = createWizardStore(
+      stubClient({ postBaseline, postOptimize, postResilience }),
+    );
+    store.getState().setFacility(VALID_FACILITY);
+    await store.getState().runBaseline();
+    await store.getState().runOptimize();
+    await store.getState().runResilience();
+    expect(store.getState().optimize).not.toBeNull();
+
+    store.getState().setScenario({ assets: { bess: false } });
+    const s = store.getState();
+    expect(s.scenario.assets).toEqual({
+      pv: true,
+      bess: false,
+      heat_pump: true,
+    });
+    expect(s.scenario.objective).toBe("max_npv");
+    expect(s.baseline).not.toBeNull();
+    expect(s.optimize).toBeNull();
+    expect(s.resilience).toBeNull();
+  });
+
+  it("facility changes invalidate baseline, optimize, and resilience", async () => {
+    const postBaseline = vi.fn().mockResolvedValue(minBaseline());
+    store = createWizardStore(stubClient({ postBaseline }));
+    store.getState().setFacility(VALID_FACILITY);
+    await store.getState().runBaseline();
+    store.getState().setFacility({ ...VALID_FACILITY, floor_area_sqft: 60000 });
+    const s = store.getState();
+    expect(s.baseline).toBeNull();
+    expect(s.optimize).toBeNull();
+    expect(s.resilience).toBeNull();
+  });
+
+  it("ignores a late response from an outdated request", async () => {
+    let resolveOptimize!: (o: OptimizeResponse) => void;
+    const postOptimize = vi.fn().mockReturnValue(
+      new Promise<OptimizeResponse>((r) => {
+        resolveOptimize = r;
+      }),
+    );
+    store = createWizardStore(stubClient({ postOptimize }));
+    store.getState().setFacility(VALID_FACILITY);
+    const pending = store.getState().runOptimize();
+    store.getState().setScenario({ assets: { pv: false } });
+    resolveOptimize(minOptimize());
+    await pending;
+    expect(store.getState().optimize).toBeNull();
+    expect(store.getState().pending.optimize).toBe(false);
+  });
+
+  it("passes the scenario asset portfolio to resilience", async () => {
+    const postResilience = vi.fn().mockResolvedValue(minResilience());
+    store = createWizardStore(stubClient({ postResilience }));
+    store.getState().setFacility(VALID_FACILITY);
+    store.getState().setScenario({ assets: { bess: false } });
+    await store.getState().runResilience();
+    expect(postResilience).toHaveBeenCalledWith({
+      zip_code: "94105",
+      building_type: "office",
+      portfolio: { pv: true, bess: false, heat_pump: true },
+    });
+  });
+
+  it("reset clears all results and returns to the facility step", async () => {
+    const postBaseline = vi.fn().mockResolvedValue(minBaseline());
+    const postOptimize = vi.fn().mockResolvedValue(minOptimize());
+    const postResilience = vi.fn().mockResolvedValue(minResilience());
+    store = createWizardStore(
+      stubClient({ postBaseline, postOptimize, postResilience }),
+    );
+    store.getState().setFacility(VALID_FACILITY);
+    await store.getState().runBaseline();
+    await store.getState().runOptimize();
+    await store.getState().runResilience();
+    store.getState().setActiveStep("action");
     store.getState().reset();
     const s = store.getState();
     expect(s.facility).toBeNull();
@@ -138,6 +178,11 @@ describe("wizard store", () => {
     expect(s.optimize).toBeNull();
     expect(s.resilience).toBeNull();
     expect(s.activeStep).toBe("facility");
+    expect(s.pending).toEqual({
+      baseline: false,
+      optimize: false,
+      resilience: false,
+    });
     expect(s.scenario).toEqual({
       objective: "max_npv",
       co2_reduction_target_pct: null,
@@ -146,8 +191,7 @@ describe("wizard store", () => {
   });
 
   it("canNavigateTo gates forward navigation on prerequisites", () => {
-    const s = store.getState() as WizardState;
-    expect(s.canNavigateTo("baseline")).toBe(false);
+    expect(store.getState().canNavigateTo("baseline")).toBe(false);
     store.getState().setFacility(VALID_FACILITY);
     expect(store.getState().canNavigateTo("baseline")).toBe(true);
     expect(store.getState().canNavigateTo("scenario")).toBe(false);

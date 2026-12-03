@@ -6,7 +6,6 @@ from scipy.optimize import linprog
 
 from engine.baseline import BaselineResult, compute_baseline
 from engine.data import DataRepo, Tariff, get_repo
-from engine.errors import InfeasibleTarget
 from engine.models import BaselineRequest, ObjectiveMode, OptimizeRequest
 from engine.solar import pv_power_kw
 
@@ -65,12 +64,13 @@ def dispatch_lp(load_kw, gas_mmbtu_h, temps_c, tariff, pv_per_kw, sizing,
     ub_hp = (np.minimum(hp_cap, gas_mmbtu_h) / cop) * MMBTUH_TO_KW if hp_cap > 0 \
         else np.zeros(n)
 
-    # variable order per hour: imp exp ch dis u soc hp ; trailing scalar P
-    nv = 7 * n + 1
+    # variable order per hour: imp exp ch dis u soc hp gas_after ; trailing P
+    nv = 8 * n + 1
     c = np.zeros(nv)
     c[0:n] = tariff.elec_usd_kwh                       # imp
     c[n:2 * n] = -tariff.elec_usd_kwh * p.export_credit_frac   # exp
     c[4 * n:5 * n] = p.unmet_penalty_usd_per_kwh       # u
+    c[7 * n:8 * n] = tariff.gas_usd_therm * 10.0       # gas after (MMBtu)
     c[-1] = tariff.demand_usd_kw_month * 12.0          # P
 
     # bounds
@@ -81,6 +81,7 @@ def dispatch_lp(load_kw, gas_mmbtu_h, temps_c, tariff, pv_per_kw, sizing,
     ub[3 * n:4 * n] = sizing.bess_kw                    # dis
     ub[5 * n:6 * n] = sizing.bess_kwh                   # soc
     ub[6 * n:7 * n] = ub_hp                             # hp elec
+    ub[7 * n:8 * n] = gas_mmbtu_h                       # gas after
     bounds = list(zip(lb, ub))
 
     er, ec, ev, beq = [], [], [], []
@@ -95,7 +96,7 @@ def dispatch_lp(load_kw, gas_mmbtu_h, temps_c, tariff, pv_per_kw, sizing,
         put(row, 2 * n + t, -1.0)     # ch
         put(row, 3 * n + t, 1.0)      # dis
         put(row, 4 * n + t, 1.0)      # unmet
-        put(row, 6 * n + t, 1.0)      # hp elec
+        put(row, 6 * n + t, -1.0)     # hp elec is additional load
         beq.append(float(load_kw[t] - pv_avail[t]))
     soc_base = 5 * n
     for t in range(n):                                   # battery dynamics
@@ -106,19 +107,24 @@ def dispatch_lp(load_kw, gas_mmbtu_h, temps_c, tariff, pv_per_kw, sizing,
         put(row, 2 * n + t, -p.charge_eff)
         put(row, 3 * n + t, 1.0 / p.discharge_eff)
         beq.append(0.0)
-    put(2 * n, soc_base + n - 1, 1.0); beq.append(0.0)   # end empty
-    put(2 * n + 1, soc_base, 1.0); beq.append(0.0)       # start empty
+    for t in range(n):                                   # gas balance
+        row = 2 * n + t
+        put(row, 7 * n + t, 1.0)
+        put(row, 6 * n + t, float(cop[t]) / MMBTUH_TO_KW)
+        beq.append(float(gas_mmbtu_h[t]))
+    put(3 * n, soc_base + n - 1, 1.0); beq.append(0.0)   # end empty
+    put(3 * n + 1, soc_base, 1.0); beq.append(0.0)       # start empty
 
     ur, uc, uv, bub = [], [], [], []
     for t in range(n):                                   # P >= imp_t
-        ur += [t, t]; uc += [7 * n, t]; uv += [-1.0, 1.0]
+        ur += [t, t]; uc += [8 * n, t]; uv += [-1.0, 1.0]
         bub.append(0.0)
 
     res = linprog(
         c,
         A_ub=sp.csr_matrix((uv, (ur, uc)), shape=(n, nv)),
         b_ub=np.array(bub),
-        A_eq=sp.csr_matrix((ev, (er, ec)), shape=(2 * n + 2, nv)),
+        A_eq=sp.csr_matrix((ev, (er, ec)), shape=(3 * n + 2, nv)),
         b_eq=np.array(beq),
         bounds=bounds,
         method="highs",
@@ -131,10 +137,10 @@ def dispatch_lp(load_kw, gas_mmbtu_h, temps_c, tariff, pv_per_kw, sizing,
     ch, dis = x[2 * n:3 * n], x[3 * n:4 * n]
     unmet, soc = x[4 * n:5 * n], x[soc_base:6 * n]
     hp_elec = x[6 * n:7 * n]
+    gas_after = x[7 * n:8 * n]
     hp_th = hp_elec / MMBTUH_TO_KW * cop
-    gas_after = np.clip(gas_mmbtu_h - hp_th, 0.0, None)
     peak = float(x[-1])
-    cost = float(res.fun)  # excludes nothing; includes all priced terms
+    cost = float(res.fun)  # includes electricity, demand, gas, unmet, export
     co2 = (imp.sum() / 1000.0 * tariff.co2e_kg_per_mwh / 1000.0
            + gas_after.sum() * 53.06 / 1000.0)
 
@@ -147,6 +153,7 @@ def dispatch_lp(load_kw, gas_mmbtu_h, temps_c, tariff, pv_per_kw, sizing,
 
 
 PV_PACKING_KW_PER_SQFT = 0.010
+BESS_POWER_RATIO = 0.3
 
 
 def roof_pv_max_kw(floor_area_sqft: float) -> float:
@@ -158,8 +165,7 @@ def pv_curve_per_kw(ghi_wm2, temp_c, lat):
 
 
 def total_energy_cost(d: DispatchResult, tariff: Tariff) -> float:
-    return float(d.annual_cost_usd
-                 + d.gas_after_mmbtu.sum() * 10.0 * tariff.gas_usd_therm)
+    return float(d.annual_cost_usd)
 
 
 def _combos(toggles) -> list[tuple[float, float, float]]:
@@ -185,6 +191,7 @@ class OptimizeResult:
     best_financials: object | None
     evaluation_log: list[dict]
     target_met: bool | None
+    co2_reduction_pct: float
 
 
 def search_optimal(req: OptimizeRequest, repo: DataRepo | None = None) -> OptimizeResult:
@@ -200,7 +207,7 @@ def search_optimal(req: OptimizeRequest, repo: DataRepo | None = None) -> Optimi
     base_cost = (base.spend_electricity_usd + base.spend_demand_usd
                  + base.spend_gas_usd)
     base_co2 = base.scope1_tco2e + base.scope2_tco2e
-    peak_bess_kw = 0.3 * base.peak_kw
+    peak_bess_kw = BESS_POWER_RATIO * base.peak_kw
     roof_max = roof_pv_max_kw(req.facility.floor_area_sqft)
 
     log: list[dict] = []
@@ -238,11 +245,15 @@ def search_optimal(req: OptimizeRequest, repo: DataRepo | None = None) -> Optimi
     if mode == ObjectiveMode.TARGET_CO2:
         tgt = req.scenario.co2_reduction_target_pct
         feas = [(i, row) for i, row in enumerate(log) if row["co2_reduction_pct"] >= tgt]
-        if not feas:
-            raise InfeasibleTarget(
-                f"target {tgt}% CO2 reduction not achievable with available assets")
-        best_i = max(feas, key=lambda kv: kv[1]["npv_usd"])[0]
-        target_met = True
+        if feas:
+            best_i = max(feas, key=lambda kv: kv[1]["npv_usd"])[0]
+            target_met = True
+        else:
+            # A missed target is a decision, not a dead-end error: return the
+            # maximum achievable package so the UI can show the gap.
+            best_i = max(range(len(log)),
+                         key=lambda i: log[i]["co2_reduction_pct"])
+            target_met = False
     else:
         best_npv_row = max(range(len(log)), key=lambda i: log[i]["npv_usd"])
         best_i = best_npv_row if log[best_npv_row]["npv_usd"] > 0 else 0
@@ -253,4 +264,5 @@ def search_optimal(req: OptimizeRequest, repo: DataRepo | None = None) -> Optimi
                           best_dispatch=d,
                           best_financials=None if none_best else fins[best_i],
                           evaluation_log=log,
-                          target_met=target_met)
+                          target_met=target_met,
+                          co2_reduction_pct=float(log[best_i]["co2_reduction_pct"]))

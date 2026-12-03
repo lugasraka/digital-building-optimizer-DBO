@@ -19,4 +19,5 @@ def resilience(req: ResilienceRequest,
         overall_before=r.overall_before,
         overall_after=r.overall_after,
         hazards=[HazardScore(**row) for row in r.hazards],
+        hazard_source=r.hazard_source,
     )

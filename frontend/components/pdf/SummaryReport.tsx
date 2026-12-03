@@ -7,6 +7,7 @@ import {
 } from "@react-pdf/renderer";
 
 import {
+  actionPlanNarrative,
   assetRationales,
   baselineSummary,
   financialVerdict,
@@ -14,6 +15,8 @@ import {
   resilienceNarrative,
   targetVerdict,
 } from "@/lib/pdf/narrative";
+import type { ActionPhase, ActionPlan } from "@/lib/actionPlan";
+import type { ProjectActionState } from "@/lib/project";
 import type {
   BaselineResponse,
   FacilityInput,
@@ -45,6 +48,17 @@ const styles = StyleSheet.create({
   cell: { flex: 1, fontSize: 9 },
   cellBold: { flex: 1, fontSize: 9, fontWeight: 700 },
   rationaleTitle: { fontSize: 10, fontWeight: 700, marginTop: 6 },
+  phaseTitle: {
+    fontSize: 11,
+    fontWeight: 700,
+    color: BRAND,
+    marginTop: 12,
+    marginBottom: 4,
+  },
+  actionItem: { marginTop: 3, paddingBottom: 3, borderBottomWidth: 0.5, borderBottomColor: "#e2e8f0" },
+  actionTitle: { fontSize: 8.5, fontWeight: 700 },
+  actionMeta: { fontSize: 7.5, color: MUTED, marginTop: 1 },
+  question: { fontSize: 8.5, lineHeight: 1.4, marginTop: 2 },
   footnote: {
     marginTop: 24,
     paddingTop: 8,
@@ -69,23 +83,66 @@ function KV({ label, value }: { label: string; value: string }) {
   );
 }
 
+function PhaseBlock({
+  phase,
+  actionState,
+}: {
+  phase: ActionPhase;
+  actionState?: ProjectActionState;
+}) {
+  return (
+    <View>
+      <Text style={styles.phaseTitle}>
+        {phase.title} — {phase.window}
+      </Text>
+      {phase.items.map((item) => {
+        const entry = actionState?.checklist[item.id];
+        return (
+          <View key={item.id} style={styles.actionItem} wrap={false}>
+            <Text style={styles.actionTitle}>
+              [{entry?.status ?? "todo"}] {item.title}
+            </Text>
+            <Text style={styles.actionMeta}>
+              {entry?.owner || item.ownerRole}
+              {entry?.dueDate ? ` · due ${entry.dueDate}` : ""}
+              {entry?.note ? ` · ${entry.note}` : ""}
+            </Text>
+            <Text style={styles.muted}>{item.detail}</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 export function SummaryReport({
   facility,
   baseline,
   optimize,
   resilience,
   buildingTypeLabel,
+  projectName,
+  engineVersion,
+  savedAt,
+  actionPlan,
+  actionState,
 }: {
   facility: FacilityInput;
   baseline: BaselineResponse;
   optimize: OptimizeResponse;
   resilience: ResilienceResponse;
   buildingTypeLabel: string;
+  projectName?: string;
+  engineVersion?: string;
+  savedAt?: string;
+  actionPlan?: ActionPlan;
+  actionState?: ProjectActionState;
 }) {
   const rationales = assetRationales(facility, optimize);
   const verdict = financialVerdict(optimize);
   const target = targetVerdict(optimize);
   const resilienceLines = resilienceNarrative(resilience);
+  const planLines = actionPlan ? actionPlanNarrative(actionPlan) : [];
 
   return (
     <Document
@@ -96,8 +153,8 @@ export function SummaryReport({
         <View style={styles.coverBand}>
           <Text style={styles.brand}>Digital Building Optimizer</Text>
           <Text style={styles.subtitle}>
-            Decarbonization summary — {buildingTypeLabel} · ZIP{" "}
-            {facility.zip_code} ·{" "}
+            {projectName ? `${projectName} · ` : ""}Decarbonization summary —{" "}
+            {buildingTypeLabel} · ZIP {facility.zip_code} ·{" "}
             {new Date().toLocaleDateString("en-US", {
               year: "numeric",
               month: "long",
@@ -234,6 +291,74 @@ export function SummaryReport({
 
         <Text style={styles.footnote}>{provenanceNote()}</Text>
       </Page>
+
+      {actionPlan && (
+        <>
+          <Page size="A4" style={styles.page}>
+            <Text style={styles.h1}>Action plan and handoff</Text>
+            {planLines.map((line, i) => (
+              <Text key={i} style={styles.p}>
+                {line}
+              </Text>
+            ))}
+            {actionPlan.phases.slice(0, 3).map((phase) => (
+              <PhaseBlock
+                key={phase.id}
+                phase={phase}
+                actionState={actionState}
+              />
+            ))}
+            <Text style={styles.footnote}>
+              Engine {engineVersion ?? "unknown"}
+              {savedAt ? ` · saved ${savedAt}` : ""} · continued on next page
+            </Text>
+          </Page>
+
+          <Page size="A4" style={styles.page}>
+            <Text style={styles.h1}>Decision record</Text>
+            <Text style={styles.p}>
+              Decision: {actionState?.decision ?? "undecided"}
+            </Text>
+            {actionState?.notes && (
+              <Text style={styles.p}>Notes: {actionState.notes}</Text>
+            )}
+
+            {actionPlan.phases.slice(3).map((phase) => (
+              <PhaseBlock
+                key={phase.id}
+                phase={phase}
+                actionState={actionState}
+              />
+            ))}
+
+            <Text style={styles.h1}>Questions for contractors</Text>
+            {actionPlan.contractorQuestions.map((question, i) => (
+              <Text key={i} style={styles.question}>
+                • {question}
+              </Text>
+            ))}
+
+            <Text style={styles.h1}>Questions for lenders or EaaS providers</Text>
+            {actionPlan.lenderQuestions.map((question, i) => (
+              <Text key={i} style={styles.question}>
+                • {question}
+              </Text>
+            ))}
+
+            <Text style={styles.h1}>Limitations</Text>
+            {actionPlan.cautions.map((caution, i) => (
+              <Text key={i} style={styles.question}>
+                • {caution}
+              </Text>
+            ))}
+
+            <Text style={styles.footnote}>
+              Engine {engineVersion ?? "unknown"}
+              {savedAt ? ` · saved ${savedAt}` : ""} · {provenanceNote()}
+            </Text>
+          </Page>
+        </>
+      )}
     </Document>
   );
 }
