@@ -9,7 +9,7 @@ import "@fontsource/ibm-plex-mono/600.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "DBO Prototype",
+  title: "Digital Building Optimizer",
   description:
     "Decarbonization Business Optimizer prototype: baseline, optimize, and score facility decarbonization plans.",
 };
