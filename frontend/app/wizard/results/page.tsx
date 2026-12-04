@@ -7,6 +7,10 @@ import { CashflowChart } from "@/components/charts/CashflowChart";
 import { DispatchHeatmap } from "@/components/charts/DispatchHeatmap";
 import { EmissionsTrajectoryChart } from "@/components/charts/EmissionsTrajectoryChart";
 import { ResilienceRadar } from "@/components/charts/ResilienceRadar";
+import {
+  CalculationProgress,
+  type CalculationStage,
+} from "@/components/results/CalculationProgress";
 import { FinancialComparison } from "@/components/results/FinancialComparison";
 import { ResilienceCard } from "@/components/results/ResilienceCard";
 import { SizingCard } from "@/components/results/SizingCard";
@@ -80,6 +84,36 @@ export default function ResultsPage() {
       />
     );
   }
+
+  const calculating = baselinePending || optimizePending || resiliencePending;
+  const stages: CalculationStage[] = [
+    {
+      id: "baseline",
+      label: "Baseline load profile",
+      detail: `Resolving ZIP ${facility.zip_code} and building 8,760 hourly electricity and gas values.`,
+      done: baseline !== null,
+      active: baselinePending,
+      weight: 1,
+    },
+    {
+      id: "optimize",
+      label: "Asset sizing and hourly dispatch",
+      detail:
+        "Evaluating candidate PV, battery, and heat-pump packages with the linear program.",
+      done: optimize !== null,
+      active: optimizePending,
+      weight: 3,
+    },
+    {
+      id: "resilience",
+      label: "Climate hazard scoring",
+      detail:
+        "Matching the county hazard index to the selected asset portfolio.",
+      done: resilience !== null,
+      active: resiliencePending,
+      weight: 1,
+    },
+  ];
 
   const target = scenario.co2_reduction_target_pct;
   const kpis = optimize
@@ -160,7 +194,11 @@ export default function ResultsPage() {
           }}
           disabled={optimizePending || resiliencePending}
         >
-          {optimizePending || resiliencePending ? "Re-running…" : "Re-run analysis"}
+          {optimizePending || resiliencePending
+            ? optimize
+              ? "Re-running…"
+              : "Running analysis…"
+            : "Re-run analysis"}
         </Button>
       </div>
 
@@ -180,6 +218,8 @@ export default function ResultsPage() {
         </div>
       )}
 
+      {calculating && <CalculationProgress stages={stages} />}
+
       {baselineError && (
         <ErrorPanel
           title={baselineError.title}
@@ -190,8 +230,6 @@ export default function ResultsPage() {
 
       {optimize ? (
         <KpiStrip items={kpis} />
-      ) : optimizePending ? (
-        <LoadingState label="Running the hourly optimization…" />
       ) : optimizeError ? (
         <ErrorPanel
           title={optimizeError.title}

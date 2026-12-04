@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useRef } from "react";
 
+import { TopProgressBar } from "@/components/ui";
 import { ShareLinkHandler } from "@/components/wizard/ShareLinkHandler";
 import { StepIndicator } from "@/components/wizard/StepIndicator";
 import { WizardNav } from "@/components/wizard/WizardNav";
@@ -15,6 +16,9 @@ export default function WizardLayout({
   const pathname = usePathname();
   const setActiveStep = useWizard((s) => s.setActiveStep);
   const activeStep = useWizard((s) => s.activeStep);
+  const busy = useWizard(
+    (s) => s.pending.baseline || s.pending.optimize || s.pending.resilience,
+  );
   const mainRef = useRef<HTMLElement>(null);
 
   // The URL is the source of truth for the active step.
@@ -26,7 +30,9 @@ export default function WizardLayout({
   }, [pathname, setActiveStep]);
 
   useEffect(() => {
-    mainRef.current?.focus();
+    // Move keyboard/screen-reader focus to the new step without scrolling the
+    // page, which would push the header and progress bar out of view.
+    mainRef.current?.focus({ preventScroll: true });
   }, [pathname]);
 
   return (
@@ -71,6 +77,7 @@ export default function WizardLayout({
           </div>
           <StepIndicator />
         </div>
+        <TopProgressBar active={busy} />
       </header>
       <main
         id="main"

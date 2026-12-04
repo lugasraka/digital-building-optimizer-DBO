@@ -6,7 +6,7 @@ import { CostBreakdown } from "@/components/charts/CostBreakdown";
 import { EmissionsDonut } from "@/components/charts/EmissionsDonut";
 import { MonthlyLoadChart } from "@/components/charts/MonthlyLoadChart";
 import { MetricCard } from "@/components/results/MetricCard";
-import { Card, ErrorPanel, SectionHeading } from "@/components/ui";
+import { Card, ErrorPanel, LoadingState, SectionHeading } from "@/components/ui";
 import {
   formatKwh,
   formatKw,
@@ -43,9 +43,10 @@ export default function BaselinePage() {
             onRetry={runBaseline}
           />
         ) : (
-          <p className="text-sm text-slate-600">
-            Running baseline for {facility.zip_code}…
-          </p>
+          <LoadingState
+            label={`Building the baseline for ZIP ${facility.zip_code}…`}
+            hint="Resolving climate zone and tariffs, then synthesizing 8,760 hourly load values. This usually takes a few seconds."
+          />
         )}
       </div>
     );

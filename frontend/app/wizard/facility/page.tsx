@@ -7,7 +7,7 @@ import { FloorAreaInput } from "@/components/inputs/FloorAreaInput";
 import { VintageSelect } from "@/components/inputs/VintageSelect";
 import { ZipLookup } from "@/components/inputs/ZipLookup";
 import { getApiClient } from "@/lib/api";
-import { ErrorPanel } from "@/components/ui";
+import { ErrorPanel, ProgressBar } from "@/components/ui";
 import type {
   BuildingType,
   FacilityInput,
@@ -25,6 +25,7 @@ export default function FacilityPage() {
   const [buildingTypes, setBuildingTypes] = useState<ReferenceBuildingType[]>([]);
   const [demoZips, setDemoZips] = useState<ReferenceDemoZip[]>([]);
   const [referenceError, setReferenceError] = useState<string | null>(null);
+  const [referenceLoading, setReferenceLoading] = useState(true);
   const [touched, setTouched] = useState({ zip: false, area: false });
   const [zip, setZip] = useState(storedFacility?.zip_code ?? "");
   const [buildingType, setBuildingType] = useState<BuildingType>(
@@ -39,6 +40,7 @@ export default function FacilityPage() {
 
   const loadReference = useCallback(() => {
     setReferenceError(null);
+    setReferenceLoading(true);
     const client = getApiClient();
     Promise.all([client.getBuildingTypes(), client.getDemoZips()])
       .then(([types, zips]) => {
@@ -49,7 +51,8 @@ export default function FacilityPage() {
         setReferenceError(
           e instanceof Error ? e.message : "Reference data could not be loaded.",
         ),
-      );
+      )
+      .finally(() => setReferenceLoading(false));
   }, []);
 
   useEffect(() => {
@@ -106,11 +109,18 @@ export default function FacilityPage() {
           What kind of building?
         </h2>
         <div className="mt-4">
-          <BuildingTypeCards
-            value={buildingType}
-            types={buildingTypes}
-            onChange={setBuildingType}
-          />
+          {buildingTypes.length === 0 && referenceLoading ? (
+            <ProgressBar
+              label="Loading building types and demo ZIPs…"
+              hint="Fetching reference data from the DBO API."
+            />
+          ) : (
+            <BuildingTypeCards
+              value={buildingType}
+              types={buildingTypes}
+              onChange={setBuildingType}
+            />
+          )}
         </div>
       </section>
 

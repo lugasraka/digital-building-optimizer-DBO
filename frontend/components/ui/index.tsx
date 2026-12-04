@@ -128,15 +128,73 @@ export function EmptyState({
   );
 }
 
-export function LoadingState({ label }: { label: string }) {
+export function ProgressBar({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  /** 0–1 progress. Omit for an indeterminate bar. */
+  value?: number;
+  hint?: string;
+}) {
+  const determinate = typeof value === "number";
+  const pct = determinate ? Math.round(Math.min(1, Math.max(0, value)) * 100) : 0;
+  return (
+    <div role="status" aria-live="polite">
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <span className="font-medium text-slate-800">{label}</span>
+        {determinate && (
+          <span className="num text-xs text-slate-600">{pct}%</span>
+        )}
+      </div>
+      <div
+        className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200"
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={determinate ? pct : undefined}
+        aria-valuetext={determinate ? `${pct}%` : "In progress"}
+      >
+        {determinate ? (
+          <div
+            className="h-full rounded-full bg-brand-700 transition-[width] duration-300"
+            style={{ width: `${pct}%` }}
+          />
+        ) : (
+          <div className="dbo-indeterminate h-full w-full rounded-full bg-brand-600" />
+        )}
+      </div>
+      {hint && <p className="mt-1.5 text-xs text-slate-600">{hint}</p>}
+    </div>
+  );
+}
+
+export function LoadingState({
+  label,
+  hint,
+}: {
+  label: string;
+  hint?: string;
+}) {
+  return (
+    <div className="rounded-lg border border-slate-200 bg-white px-4 py-6">
+      <ProgressBar label={label} hint={hint} />
+    </div>
+  );
+}
+
+export function TopProgressBar({ active }: { active: boolean }) {
+  if (!active) return null;
   return (
     <div
-      role="status"
-      aria-live="polite"
-      className="rounded-lg border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-600"
+      role="progressbar"
+      aria-label="Background calculation in progress"
+      aria-valuetext="In progress"
+      className="h-0.5 w-full overflow-hidden bg-brand-100"
     >
-      <span className="mr-2 inline-block h-2 w-2 animate-pulse rounded-full bg-brand-600" />
-      {label}
+      <div className="dbo-indeterminate h-full w-full bg-brand-600" />
     </div>
   );
 }
