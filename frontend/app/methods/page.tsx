@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { SiteFooter } from "@/components/SiteFooter";
 import { Badge, Card } from "@/components/ui";
 import {
   CATEGORY_LABELS,
@@ -114,6 +115,7 @@ export default function MethodsPage() {
           </p>
         </aside>
       </main>
+      <SiteFooter />
     </div>
   );
 }

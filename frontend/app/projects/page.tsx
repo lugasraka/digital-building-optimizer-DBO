@@ -11,6 +11,7 @@ import {
   ErrorPanel,
   SectionHeading,
 } from "@/components/ui";
+import { SiteFooter } from "@/components/SiteFooter";
 import { formatUsd } from "@/lib/format";
 import {
   parseProjectJson,
@@ -75,6 +76,12 @@ export default function ProjectsPage() {
             <p className="text-xs text-slate-600">Saved projects</p>
           </div>
           <div className="flex items-center gap-3">
+            <Link
+              href="/about"
+              className="text-sm font-medium text-slate-600 hover:text-brand-700 hover:underline underline-offset-4"
+            >
+              About
+            </Link>
             <Link
               href="/wizard/facility"
               className="text-sm font-medium text-brand-700 hover:underline underline-offset-4"
@@ -197,6 +204,7 @@ export default function ProjectsPage() {
           </Card>
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }

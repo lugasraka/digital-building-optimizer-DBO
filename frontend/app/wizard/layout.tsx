@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useRef } from "react";
 
+import { SiteFooter } from "@/components/SiteFooter";
 import { TopProgressBar } from "@/components/ui";
 import { ShareLinkHandler } from "@/components/wizard/ShareLinkHandler";
 import { StepIndicator } from "@/components/wizard/StepIndicator";
@@ -68,6 +69,12 @@ export default function WizardLayout({
                 Projects
               </Link>
               <Link
+                href="/about"
+                className="text-sm font-medium text-slate-600 hover:text-brand-700 hover:underline underline-offset-4"
+              >
+                About
+              </Link>
+              <Link
                 href="/methods"
                 className="text-sm font-medium text-brand-700 hover:text-brand-800 hover:underline underline-offset-4"
               >
@@ -90,6 +97,7 @@ export default function WizardLayout({
         </p>
         {children}
       </main>
+      <SiteFooter />
       <WizardNav />
     </div>
   );
